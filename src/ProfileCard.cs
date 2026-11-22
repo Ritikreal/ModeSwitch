@@ -10,152 +10,128 @@ namespace ModeSwitch {
         public string Subtitle { get; set; }
         public string IconSymbol { get; set; }
 
-        private bool _isActive = false;
+        private bool _isActive;
         public bool IsActive {
             get { return _isActive; }
-            set {
-                if (_isActive != value) {
-                    _isActive = value;
-                    Invalidate();
-                }
-            }
+            set { if (_isActive != value) { _isActive = value; Invalidate(); } }
         }
 
-        private bool _isHovered = false;
-        private bool _isPressed = false;
+        private bool _isHovered;
+        private bool _isPressed;
 
-        private static readonly Color ColorBgNormal = Color.FromArgb(24, 24, 27);      // #18181B
-        private static readonly Color ColorBgHover = Color.FromArgb(32, 32, 36);       // #202024
-        private static readonly Color ColorBgActive = Color.FromArgb(21, 33, 27);      // #15211B
-        private static readonly Color ColorBorderNormal = Color.FromArgb(39, 39, 42);  // #27272A
-        private static readonly Color ColorBorderHover = Color.FromArgb(63, 63, 70);   // #3F3F46
-        private static readonly Color ColorBorderActive = Color.FromArgb(5, 150, 105); // #059669
-        private static readonly Color ColorAccentGreen = Color.FromArgb(16, 185, 129); // #10B981
-        private static readonly Color ColorBadgeBg = Color.FromArgb(6, 78, 59);        // #064E3B
-        private static readonly Color ColorTextPrimary = Color.FromArgb(250, 250, 250);// #FAFAFA
-        private static readonly Color ColorTextSecondary = Color.FromArgb(161, 161, 170);// #A1A1AA
-
-        private static readonly Font FontIcon = new Font("Segoe UI Emoji", 14f, FontStyle.Regular);
-        private static readonly Font FontTitle = new Font("Segoe UI", 11f, FontStyle.Bold);
-        private static readonly Font FontSubtitle = new Font("Segoe UI", 9f, FontStyle.Regular);
-        private static readonly Font FontBadge = new Font("Segoe UI", 8f, FontStyle.Bold);
+        private static readonly Color Bg = Color.FromArgb(20, 22, 25);
+        private static readonly Color BgHover = Color.FromArgb(27, 31, 34);
+        private static readonly Color BgActive = Color.FromArgb(19, 34, 29);
+        private static readonly Color Border = Color.FromArgb(42, 47, 52);
+        private static readonly Color BorderActive = Color.FromArgb(35, 150, 111);
+        private static readonly Color Accent = Color.FromArgb(52, 211, 153);
+        private static readonly Color TextPrimary = Color.FromArgb(245, 247, 249);
+        private static readonly Color TextSecondary = Color.FromArgb(157, 165, 174);
 
         public ProfileCard() {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
             Cursor = Cursors.Hand;
-            Height = 96;
+            MinimumSize = new Size(180, 220);
         }
 
-        protected override void OnMouseEnter(EventArgs e) {
-            base.OnMouseEnter(e);
-            _isHovered = true;
-            Invalidate();
-        }
-
-        protected override void OnMouseLeave(EventArgs e) {
-            base.OnMouseLeave(e);
-            _isHovered = false;
-            _isPressed = false;
-            Invalidate();
-        }
-
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _isHovered = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _isHovered = false; _isPressed = false; Invalidate(); }
         protected override void OnMouseDown(MouseEventArgs e) {
             base.OnMouseDown(e);
-            if (e.Button == MouseButtons.Left) {
-                _isPressed = true;
-                Invalidate();
-            }
+            if (e.Button == MouseButtons.Left) { _isPressed = true; Invalidate(); }
         }
-
-        protected override void OnMouseUp(MouseEventArgs e) {
-            base.OnMouseUp(e);
-            if (_isPressed) {
-                _isPressed = false;
-                Invalidate();
-            }
-        }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _isPressed = false; Invalidate(); }
 
         protected override void OnPaint(PaintEventArgs e) {
+            base.OnPaint(e);
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
-            GraphicsPath path = GetRoundedRectangle(rect, 8);
+            RectangleF bounds = new RectangleF(1f, 1f, Math.Max(0, Width - 3f), Math.Max(0, Height - 3f));
+            if (bounds.Width < 10 || bounds.Height < 10) return;
 
-            Color currentBg = _isActive ? ColorBgActive : (_isHovered ? ColorBgHover : ColorBgNormal);
-            Color currentBorder = _isActive ? ColorBorderActive : (_isHovered ? ColorBorderHover : ColorBorderNormal);
+            Color background = _isActive ? BgActive : (_isHovered ? BgHover : Bg);
+            Color outline = _isActive ? BorderActive : Border;
+            if (_isPressed) background = Color.FromArgb(31, 39, 36);
 
-            using (SolidBrush bgBrush = new SolidBrush(currentBg)) {
-                g.FillPath(bgBrush, path);
-            }
-
-            using (Pen borderPen = new Pen(currentBorder, 1.2f)) {
+            using (GraphicsPath path = Rounded(bounds, 14f))
+            using (SolidBrush fill = new SolidBrush(background))
+            using (Pen borderPen = new Pen(outline, _isActive ? 1.5f : 1f)) {
+                g.FillPath(fill, path);
                 g.DrawPath(borderPen, path);
             }
 
-            // Draw Icon container
-            Rectangle iconBox = new Rectangle(14, 16, 40, 40);
-            GraphicsPath iconPath = GetRoundedRectangle(iconBox, 6);
-            using (SolidBrush iconBgBrush = new SolidBrush(Color.FromArgb(28, 28, 32))) {
-                g.FillPath(iconBgBrush, iconPath);
-            }
-            using (Pen iconBorderPen = new Pen(Color.FromArgb(42, 42, 48), 1f)) {
-                g.DrawPath(iconBorderPen, iconPath);
-            }
-
-            // Draw Icon symbol
-            using (StringFormat sfIcon = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
-                RectangleF iconTextRect = new RectangleF(iconBox.X, iconBox.Y, iconBox.Width, iconBox.Height);
-                using (SolidBrush textBrush = new SolidBrush(ColorTextPrimary)) {
-                    g.DrawString(IconSymbol ?? "", FontIcon, textBrush, iconTextRect, sfIcon);
-                }
-            }
-
-            // Draw Title & Subtitle
-            int textX = 66;
-            using (SolidBrush titleBrush = new SolidBrush(ColorTextPrimary)) {
-                g.DrawString(Title ?? "", FontTitle, titleBrush, textX, 17);
-            }
-
-            using (SolidBrush subBrush = new SolidBrush(ColorTextSecondary)) {
-                g.DrawString(Subtitle ?? "", FontSubtitle, subBrush, textX, 39);
-            }
-
-            // Draw Active Badge
             if (_isActive) {
-                int badgeWidth = 60;
-                int badgeHeight = 22;
-                Rectangle badgeRect = new Rectangle(Width - badgeWidth - 18, (Height - badgeHeight) / 2, badgeWidth, badgeHeight);
-                GraphicsPath badgePath = GetRoundedRectangle(badgeRect, 11);
-
-                using (SolidBrush badgeBg = new SolidBrush(ColorBadgeBg)) {
-                    g.FillPath(badgeBg, badgePath);
-                }
-                using (Pen badgePen = new Pen(ColorBorderActive, 1f)) {
-                    g.DrawPath(badgePen, badgePath);
-                }
-                using (StringFormat sfBadge = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
-                    using (SolidBrush badgeTextBrush = new SolidBrush(ColorAccentGreen)) {
-                        g.DrawString("Active", FontBadge, badgeTextBrush, badgeRect, sfBadge);
-                    }
-                }
-                badgePath.Dispose();
+                using (SolidBrush accent = new SolidBrush(Accent))
+                    g.FillRectangle(accent, bounds.X + 1, bounds.Y + 1, bounds.Width - 2, 3);
             }
 
-            path.Dispose();
-            iconPath.Dispose();
+            float pad = Math.Max(20f, Math.Min(28f, Width * 0.09f));
+            float iconSize = Math.Min(58f, Math.Max(46f, Width * 0.22f));
+            RectangleF iconRect = new RectangleF(pad, 28f, iconSize, iconSize);
+            using (GraphicsPath iconPath = Rounded(iconRect, 12f))
+            using (SolidBrush iconBg = new SolidBrush(Color.FromArgb(31, 38, 39)))
+            using (Pen iconBorder = new Pen(Color.FromArgb(48, 60, 59), 1f)) {
+                g.FillPath(iconBg, iconPath);
+                g.DrawPath(iconBorder, iconPath);
+            }
+
+            using (Font iconFont = new Font("Segoe UI Symbol", 25f, FontStyle.Regular, GraphicsUnit.Point))
+            using (StringFormat centered = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            using (SolidBrush iconBrush = new SolidBrush(_isActive ? Accent : Color.FromArgb(213, 220, 224))) {
+                g.DrawString(IconSymbol ?? "•", iconFont, iconBrush, iconRect, centered);
+            }
+
+            if (_isActive) {
+                RectangleF badge = new RectangleF(Width - pad - 66f, 34f, 66f, 25f);
+                using (GraphicsPath badgePath = Rounded(badge, 12f))
+                using (SolidBrush badgeBg = new SolidBrush(Color.FromArgb(14, 69, 52)))
+                using (Pen badgeBorder = new Pen(Color.FromArgb(34, 116, 86), 1f))
+                using (StringFormat badgeFormat = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                using (Font badgeFont = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+                using (SolidBrush badgeText = new SolidBrush(Color.FromArgb(110, 231, 183))) {
+                    g.FillPath(badgeBg, badgePath);
+                    g.DrawPath(badgeBorder, badgePath);
+                    g.DrawString("ACTIVE", badgeFont, badgeText, badge, badgeFormat);
+                }
+            }
+
+            float titleY = iconRect.Bottom + 28f;
+            using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
+            using (SolidBrush titleBrush = new SolidBrush(TextPrimary)) {
+                g.DrawString(Title ?? ProfileKey ?? "Profile", titleFont, titleBrush, new PointF(pad, titleY));
+            }
+
+            float descriptionY = titleY + 34f;
+            RectangleF descriptionRect = new RectangleF(pad, descriptionY, Math.Max(40f, Width - pad * 2f), Math.Max(35f, Height - descriptionY - 62f));
+            using (Font descriptionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            using (SolidBrush descriptionBrush = new SolidBrush(TextSecondary))
+            using (StringFormat descriptionFormat = new StringFormat { Trimming = StringTrimming.EllipsisWord, FormatFlags = StringFormatFlags.LineLimit }) {
+                g.DrawString(Subtitle ?? "", descriptionFont, descriptionBrush, descriptionRect, descriptionFormat);
+            }
+
+            using (Font footerFont = new Font("Segoe UI", 7.5f, FontStyle.Bold))
+            using (SolidBrush footerBrush = new SolidBrush(_isActive ? Accent : Color.FromArgb(104, 113, 122))) {
+                string footer = _isActive ? "CURRENT WORKSPACE" : "CLICK TO ACTIVATE";
+                g.DrawString(footer, footerFont, footerBrush, new PointF(pad, Height - 34f));
+            }
         }
 
-        private static GraphicsPath GetRoundedRectangle(Rectangle rect, int radius) {
+        private static GraphicsPath Rounded(RectangleF rect, float radius) {
+            float r = Math.Min(radius, Math.Min(rect.Width, rect.Height) / 2f);
+            float d = r * 2f;
             GraphicsPath path = new GraphicsPath();
-            int diameter = radius * 2;
-            path.AddArc(rect.X, rect.Y, diameter, diameter, 180, 90);
-            path.AddArc(rect.Right - diameter, rect.Y, diameter, diameter, 270, 90);
-            path.AddArc(rect.Right - diameter, rect.Bottom - diameter, diameter, diameter, 0, 90);
-            path.AddArc(rect.X, rect.Bottom - diameter, diameter, diameter, 90, 90);
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
         }
     }
+
 }
