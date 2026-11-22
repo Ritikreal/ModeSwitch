@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
 
@@ -9,176 +8,163 @@ namespace ModeSwitch {
         private ProfileCard cardEveryday;
         private ProfileCard cardGaming;
         private ProfileCard cardDevelopment;
-
-        private Label lblTitle;
-        private Button btnSettings;
         private Label lblStatus;
         private NotifyIcon trayIcon;
         private ContextMenuStrip trayMenu;
-
         private bool isSwitching = false;
         private bool minimizeToTray = true;
+
+        private static readonly Color Surface = Color.FromArgb(23, 24, 27);
+        private static readonly Color Muted = Color.FromArgb(153, 156, 165);
+        private static readonly Color Accent = Color.FromArgb(16, 185, 129);
 
         public MainForm() {
             InitializeComponent();
             SetupTray();
             RefreshProfileState();
-
-            Shown += (s, e) => {
-                TopMost = false;
-                BringToFront();
-                Activate();
-            };
         }
 
         private void InitializeComponent() {
             Text = "ModeSwitch";
-            Size = new Size(460, 400);
-            MinimumSize = new Size(420, 360);
+            Size = new Size(540, 540);
+            MinimumSize = new Size(440, 480);
             StartPosition = FormStartPosition.CenterScreen;
-            WindowState = FormWindowState.Normal;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = false;
             TopMost = false;
             ShowInTaskbar = true;
-            Visible = true;
-            BackColor = Color.FromArgb(18, 18, 20); // Dark Graphite / AMOLED
-            ForeColor = Color.FromArgb(250, 250, 250);
+            BackColor = Color.FromArgb(15, 16, 18);
+            ForeColor = Color.FromArgb(245, 246, 247);
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+            DoubleBuffered = true;
 
-            // Load Icon if exists
-            string iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"assets\everyday.ico");
+            string iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "everyday.ico");
             if (File.Exists(iconPath)) {
-                try { Icon = new Icon(iconPath); } catch {}
+                try { Icon = new Icon(iconPath); } catch { }
             }
 
-            // Top Header Panel
-            Panel topPanel = new Panel {
-                Dock = DockStyle.Top,
-                Height = 60,
-                BackColor = Color.Transparent,
-                Padding = new Padding(22, 16, 20, 10)
+            TableLayoutPanel layout = new TableLayoutPanel {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                BackColor = BackColor,
+                Padding = new Padding(22, 18, 22, 16)
             };
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            Controls.Add(layout);
 
-            lblTitle = new Label {
-                Text = "ModeSwitch",
-                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
+            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+            Label eyebrow = new Label {
+                Text = "WINDOWS PROFILES",
+                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+                ForeColor = Accent,
+                AutoSize = true,
+                Location = new Point(2, 0)
+            };
+            Label title = new Label {
+                Text = "Choose your workspace",
+                Font = new Font("Segoe UI", 17f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(250, 250, 250),
                 AutoSize = true,
-                Location = new Point(20, 16)
+                Location = new Point(0, 20)
             };
-            topPanel.Controls.Add(lblTitle);
-
-            btnSettings = new Button {
+            Label subtitle = new Label {
+                Text = "Switch modes without losing control of your PC.",
+                Font = new Font("Segoe UI", 9f),
+                ForeColor = Muted,
+                AutoSize = true,
+                Location = new Point(2, 53)
+            };
+            Button settings = new Button {
                 Text = "⚙",
-                Font = new Font("Segoe UI", 12f),
-                Size = new Size(34, 34),
-                Location = new Point(Width - 74, 14),
+                Font = new Font("Segoe UI Symbol", 14f),
+                Size = new Size(38, 38),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(header.Width - 40, 10),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.Transparent,
-                ForeColor = Color.FromArgb(161, 161, 170),
+                BackColor = Surface,
+                ForeColor = Color.FromArgb(210, 212, 216),
                 Cursor = Cursors.Hand
             };
-            btnSettings.FlatAppearance.BorderSize = 0;
-            btnSettings.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
-            btnSettings.Click += (s, e) => {
-                using (SettingsForm sf = new SettingsForm()) {
-                    sf.ShowDialog(this);
-                }
+            settings.FlatAppearance.BorderColor = Color.FromArgb(48, 50, 55);
+            settings.FlatAppearance.MouseOverBackColor = Color.FromArgb(38, 41, 45);
+            settings.Click += (s, e) => {
+                using (SettingsForm form = new SettingsForm()) { form.ShowDialog(this); }
             };
-            topPanel.Controls.Add(btnSettings);
-            Controls.Add(topPanel);
+            header.Resize += (s, e) => settings.Left = header.ClientSize.Width - settings.Width;
+            header.Controls.Add(eyebrow);
+            header.Controls.Add(title);
+            header.Controls.Add(subtitle);
+            header.Controls.Add(settings);
+            layout.Controls.Add(header, 0, 0);
 
-            // Center Panel with 3 Profile Cards
-            Panel centerPanel = new Panel {
+            TableLayoutPanel cards = new TableLayoutPanel {
                 Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
                 BackColor = Color.Transparent,
-                Padding = new Padding(20, 0, 20, 0)
+                Padding = new Padding(0, 5, 0, 5)
             };
+            cards.RowStyles.Add(new RowStyle(SizeType.Percent, 33.333f));
+            cards.RowStyles.Add(new RowStyle(SizeType.Percent, 33.333f));
+            cards.RowStyles.Add(new RowStyle(SizeType.Percent, 33.334f));
 
-            cardEveryday = new ProfileCard {
-                ProfileKey = "Everyday",
-                Title = "EVERYDAY",
-                Subtitle = "For your everyday tasks.",
-                IconSymbol = "🌿",
-                Dock = DockStyle.Top,
-                Margin = new Padding(0, 0, 0, 10)
+            cardEveryday = CreateCard("Everyday", "EVERYDAY", "Balanced, familiar Windows settings", "01", "Everyday");
+            cardGaming = CreateCard("Gaming", "GAMING", "A focused setup for playing", "02", "Gaming");
+            cardDevelopment = CreateCard("Development", "DEVELOPMENT", "Tools ready when you need them", "03", "Development");
+            cards.Controls.Add(cardEveryday, 0, 0);
+            cards.Controls.Add(cardGaming, 0, 1);
+            cards.Controls.Add(cardDevelopment, 0, 2);
+            layout.Controls.Add(cards, 0, 1);
+
+            Panel footer = new Panel {
+                Dock = DockStyle.Fill,
+                BackColor = Surface,
+                Padding = new Padding(12, 0, 12, 0)
             };
-            cardEveryday.Click += (s, e) => SwitchToProfile("Everyday");
-
-            Panel spacer1 = new Panel { Dock = DockStyle.Top, Height = 8 };
-
-            cardGaming = new ProfileCard {
-                ProfileKey = "Gaming",
-                Title = "GAMING",
-                Subtitle = "Optimized for gaming.",
-                IconSymbol = "⚡",
-                Dock = DockStyle.Top,
-                Margin = new Padding(0, 0, 0, 10)
-            };
-            cardGaming.Click += (s, e) => SwitchToProfile("Gaming");
-
-            Panel spacer2 = new Panel { Dock = DockStyle.Top, Height = 8 };
-
-            cardDevelopment = new ProfileCard {
-                ProfileKey = "Development",
-                Title = "DEVELOPMENT",
-                Subtitle = "Ready to build something.",
-                IconSymbol = "🛠",
-                Dock = DockStyle.Top
-            };
-            cardDevelopment.Click += (s, e) => SwitchToProfile("Development");
-
-            centerPanel.Controls.Add(cardDevelopment);
-            centerPanel.Controls.Add(spacer2);
-            centerPanel.Controls.Add(cardGaming);
-            centerPanel.Controls.Add(spacer1);
-            centerPanel.Controls.Add(cardEveryday);
-            Controls.Add(centerPanel);
-
-            // Bottom Status Strip
-            Panel bottomPanel = new Panel {
-                Dock = DockStyle.Bottom,
-                Height = 36,
-                BackColor = Color.FromArgb(24, 24, 27),
-                Padding = new Padding(20, 8, 20, 8)
-            };
-
             lblStatus = new Label {
-                Text = "Ready",
+                Text = "Checking profile...",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
                 Font = new Font("Segoe UI", 8.5f),
-                ForeColor = Color.FromArgb(161, 161, 170),
-                Dock = DockStyle.Left,
-                AutoSize = true
+                ForeColor = Muted,
+                AutoEllipsis = true
             };
-            bottomPanel.Controls.Add(lblStatus);
-            Controls.Add(bottomPanel);
+            footer.Controls.Add(lblStatus);
+            layout.Controls.Add(footer, 0, 2);
+        }
+
+        private ProfileCard CreateCard(string key, string title, string subtitle, string icon, string target) {
+            ProfileCard card = new ProfileCard {
+                ProfileKey = key,
+                Title = title,
+                Subtitle = subtitle,
+                IconSymbol = icon,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 5, 0, 5),
+                TabStop = true
+            };
+            card.Click += (s, e) => SwitchToProfile(target);
+            return card;
         }
 
         private void SetupTray() {
             trayMenu = new ContextMenuStrip();
-            ToolStripMenuItem itemOpen = new ToolStripMenuItem("Open ModeSwitch", null, (s, e) => RestoreWindow());
-            ToolStripMenuItem itemEveryday = new ToolStripMenuItem("Everyday Mode", null, (s, e) => SwitchToProfile("Everyday"));
-            ToolStripMenuItem itemGaming = new ToolStripMenuItem("Gaming Mode", null, (s, e) => SwitchToProfile("Gaming"));
-            ToolStripMenuItem itemDev = new ToolStripMenuItem("Development Mode", null, (s, e) => SwitchToProfile("Development"));
-            ToolStripMenuItem itemExit = new ToolStripMenuItem("Exit", null, (s, e) => {
-                minimizeToTray = false;
-                Close();
-            });
-
-            trayMenu.Items.Add(itemOpen);
+            trayMenu.Items.Add("Open ModeSwitch", null, (s, e) => RestoreWindow());
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add(itemEveryday);
-            trayMenu.Items.Add(itemGaming);
-            trayMenu.Items.Add(itemDev);
+            trayMenu.Items.Add("Everyday", null, (s, e) => SwitchToProfile("Everyday"));
+            trayMenu.Items.Add("Gaming", null, (s, e) => SwitchToProfile("Gaming"));
+            trayMenu.Items.Add("Development", null, (s, e) => SwitchToProfile("Development"));
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add(itemExit);
+            trayMenu.Items.Add("Exit", null, (s, e) => { minimizeToTray = false; Close(); });
 
             trayIcon = new NotifyIcon {
                 Text = "ModeSwitch",
                 Visible = true,
                 ContextMenuStrip = trayMenu
             };
-
             if (Icon != null) trayIcon.Icon = Icon;
             trayIcon.DoubleClick += (s, e) => RestoreWindow();
         }
@@ -194,55 +180,67 @@ namespace ModeSwitch {
             if (minimizeToTray && e.CloseReason == CloseReason.UserClosing) {
                 e.Cancel = true;
                 Hide();
-            } else {
-                if (trayIcon != null) {
-                    trayIcon.Visible = false;
-                    trayIcon.Dispose();
-                }
-                base.OnFormClosing(e);
+                return;
             }
+            if (trayIcon != null) {
+                trayIcon.Visible = false;
+                trayIcon.Dispose();
+            }
+            if (trayMenu != null) trayMenu.Dispose();
+            base.OnFormClosing(e);
         }
 
         private void RefreshProfileState() {
             string active = BackendBridge.GetActiveProfile();
-            cardEveryday.IsActive = (active == "Everyday");
-            cardGaming.IsActive = (active == "Gaming");
-            cardDevelopment.IsActive = (active == "Development");
-            lblStatus.Text = "Active Profile: " + active;
+            cardEveryday.IsActive = active == "Everyday";
+            cardGaming.IsActive = active == "Gaming";
+            cardDevelopment.IsActive = active == "Development";
+            lblStatus.Text = active == "Unknown" ? "Profile state unavailable · check config.json" : "ACTIVE PROFILE     " + active.ToUpperInvariant();
 
-            // Update tray icon color if available
-            string assetIcon = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, string.Format(@"assets\{0}.ico", active.ToLower()));
+            string assetIcon = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", active.ToLowerInvariant() + ".ico");
             if (File.Exists(assetIcon)) {
                 try {
                     Icon loaded = new Icon(assetIcon);
                     Icon = loaded;
-                    trayIcon.Icon = loaded;
-                    trayIcon.Text = "ModeSwitch - " + active;
-                } catch {}
+                    if (trayIcon != null) trayIcon.Icon = loaded;
+                    if (trayIcon != null) trayIcon.Text = "ModeSwitch - " + active;
+                } catch { }
             }
         }
 
         private async void SwitchToProfile(string profileName) {
-            if (isSwitching) return; // Prevent duplicate clicks
-
+            if (isSwitching) return;
             string current = BackendBridge.GetActiveProfile();
-            if (current == profileName) return; // Already active
+            if (current == profileName) {
+                lblStatus.Text = profileName.ToUpperInvariant() + " IS ALREADY ACTIVE";
+                return;
+            }
 
             isSwitching = true;
-            lblStatus.Text = "Switching to " + profileName + "...";
+            SetCardsEnabled(false);
+            lblStatus.Text = "APPLYING " + profileName.ToUpperInvariant() + "  ·  PLEASE WAIT";
             Cursor = Cursors.WaitCursor;
 
-            // Execute asynchronously on background thread - UI stays completely responsive!
             bool success = await BackendBridge.SwitchProfileAsync(profileName);
 
             Cursor = Cursors.Default;
             isSwitching = false;
+            SetCardsEnabled(true);
+            RefreshProfileState();
 
-            if (success) {
-                RefreshProfileState();
+            if (success && BackendBridge.GetActiveProfile() == profileName) {
+                lblStatus.Text = "PROFILE ACTIVE     " + profileName.ToUpperInvariant();
             } else {
-                lblStatus.Text = "Failed to switch to " + profileName;
+                lblStatus.Text = "SWITCH FAILED     " + profileName.ToUpperInvariant() + "  ·  SEE LOGS";
+                MessageBox.Show("ModeSwitch could not verify that " + profileName + " was applied. Your active profile has not been assumed to change. Check logs\\modeswitch.log for details.",
+                    "Profile switch failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+
+        private void SetCardsEnabled(bool enabled) {
+            cardEveryday.Enabled = enabled;
+            cardGaming.Enabled = enabled;
+            cardDevelopment.Enabled = enabled;
         }
     }
 }
