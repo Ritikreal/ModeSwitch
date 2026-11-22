@@ -67,7 +67,7 @@ namespace ModeSwitch {
 
             if (_isActive) {
                 using (SolidBrush accent = new SolidBrush(Accent))
-                    g.FillRoundedRectangleCompat(accent, new RectangleF(bounds.X + 1, bounds.Y + 1, bounds.Width - 2, 3), 2);
+                    g.FillRectangle(accent, bounds.X + 1, bounds.Y + 1, bounds.Width - 2, 3);
             }
 
             float pad = Math.Max(20f, Math.Min(28f, Width * 0.09f));
@@ -134,17 +134,4 @@ namespace ModeSwitch {
         }
     }
 
-    internal static class GraphicsExtensions {
-        public static void FillRoundedRectangleCompat(this Graphics graphics, Brush brush, RectangleF rect, float radius) {
-            using (GraphicsPath path = new GraphicsPath()) {
-                float d = radius * 2f;
-                path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-                path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-                path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-                path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-                path.CloseFigure();
-                graphics.FillPath(brush, path);
-            }
-        }
-    }
 }
