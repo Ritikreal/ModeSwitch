@@ -1,0 +1,42 @@
+{
+    "activeProfile":  "Development",
+    "previousProfile":  "Everyday",
+    "autostartWithWindows":  false,
+    "wslMemoryLimit":  "8GB",
+    "wslProcessors":  8,
+    "gamingCloseApprovedApps":  [
+                                    "Discord",
+                                    "Spotify",
+                                    "Free Download Manager"
+                                ],
+    "promptBeforeClosingGamingApps":  true,
+    "profiles":  {
+                     "Everyday":  {
+                                      "powerOverlay":  "Balanced",
+                                      "gameMode":  1,
+                                      "gameDVR":  0,
+                                      "notifications":  "Normal",
+                                      "wslConfig":  "default",
+                                      "allowOllama":  false,
+                                      "allowDocker":  false
+                                  },
+                     "Gaming":  {
+                                    "powerOverlay":  "BestPerformance",
+                                    "gameMode":  1,
+                                    "gameDVR":  0,
+                                    "notifications":  "FocusAssist",
+                                    "wslConfig":  "constrained",
+                                    "allowOllama":  false,
+                                    "allowDocker":  false
+                                },
+                     "Development":  {
+                                         "powerOverlay":  "Balanced",
+                                         "gameMode":  1,
+                                         "gameDVR":  0,
+                                         "notifications":  "Normal",
+                                         "wslConfig":  "dev8GB",
+                                         "allowOllama":  true,
+                                         "allowDocker":  true
+                                     }
+                 }
+}

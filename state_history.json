@@ -1,0 +1,246 @@
+{
+    "baseline":  {
+                     "recordedAt":  "2026-11-23T03:12:00",
+                     "GameDVR_Enabled":  1,
+                     "AllowAutoGameMode":  1,
+                     "ActiveOverlayAcPowerScheme":  "ded574b5-45a0-4f42-8737-46345c09c238",
+                     "ActiveOverlayDcPowerScheme":  "961cc777-2547-4f9d-8174-7d86181b8a7a",
+                     "wslConfigFileExisted":  true,
+                     "wslConfigOriginalContent":  ""
+                 },
+    "history":  [
+                    {
+                        "Timestamp":  "2026-11-23 03:17:10",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:17:11",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:17:12",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:17:12",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:17:13",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:20:07",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:20:11",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:20:36",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:26:21",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:26:22",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:26:23",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:26:24",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:26:25",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:38",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:39",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:41",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:43",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:45",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:46",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:48",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:50",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:52",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:27:55",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:28:05",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:39:31",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:39:32",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:39:33",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:41:34",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 03:41:37",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:03:11",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:05:36",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:05:46",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:05:48",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:10:37",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:15:03",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:15:10",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:18:41",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:18:46",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:18:58",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:21:45",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:22:44",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:22:50",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Development"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:22:58",
+                        "FromProfile":  "Development",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:27:54",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Gaming"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:27:59",
+                        "FromProfile":  "Gaming",
+                        "ToProfile":  "Everyday"
+                    },
+                    {
+                        "Timestamp":  "2026-11-23 04:27:59",
+                        "FromProfile":  "Everyday",
+                        "ToProfile":  "Development"
+                    }
+                ],
+    "closedApps":  [
+
+                   ]
+}

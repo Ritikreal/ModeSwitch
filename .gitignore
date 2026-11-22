@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+.idea/
+*.tmp
+*.log
+*.bak
+.env
+.env.*
+!.env.example
