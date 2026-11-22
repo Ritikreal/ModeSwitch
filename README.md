@@ -1,24 +1,37 @@
 # ModeSwitch
 
-A minimal, lightweight profile manager for Windows 11 on the HP OmniBook X Flip 16 (AMD Ryzen AI 7 350 / Radeon 860M / AtlasOS).
+A lightweight Windows profile manager with a native C# WinForms interface and a modular PowerShell backend.
+
+## Interface
+
+- Three spacious workspace cards for Everyday, Gaming and Development.
+- Graphite surfaces, restrained emerald accents and clear active-state feedback.
+- Responsive three-column layout with consistent spacing and readable descriptions.
+- Per-monitor DPI awareness (Windows 10 1703 and later), with system-aware fallbacks.
+- Custom-drawn cards use anti-aliasing, high-quality pixel alignment and ClearType text rendering.
 
 ## Architecture
-- **Frontend:** Compiled native Windows executable (`ModeSwitch.exe`) written in C# (.NET WinForms with custom-drawn double-buffered controls).
-- **Backend:** Modular, idempotent PowerShell engine (`core/` and `profiles/`).
-- **Communication:** Non-blocking asynchronous task execution (`BackendBridge.cs`). The UI never freezes or stutters during profile transitions.
+
+- **Frontend:** Native Windows executable written in C# / .NET WinForms.
+- **Backend:** Modular PowerShell engine in `core/` and `profiles/`.
+- **Communication:** Asynchronous profile transitions through `BackendBridge.cs`.
 
 ## Profiles
-1. **EVERYDAY**: "For your everyday tasks." Balanced power, standard notifications, smooth responsiveness.
-2. **GAMING**: "Optimized for gaming." Best performance power overlay, Game Mode ON, GameDVR suppressed.
-3. **DEVELOPMENT**: "Ready to build something." WSL2 memory capped at 8GB, COM3 ESP32 active, on-demand AI services.
 
-## Compilation from Source
-To compile `ModeSwitch.exe` using the native Windows C# compiler:
+1. **Everyday:** Balanced power and standard daily-use behavior.
+2. **Gaming:** Gaming-focused settings while preserving Windows security and essential services.
+3. **Development:** Development-oriented setup with on-demand tooling.
+
+Profile descriptions are informational. The PowerShell scripts remain the source of truth for the exact actions each profile applies.
+
+## Compile from source
+
+Run from the repository root in Command Prompt:
+
 ```cmd
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:assets\everyday.ico /out:ModeSwitch.exe /reference:System.Windows.Forms.dll,System.Drawing.dll,System.dll,System.Core.dll src\BackendBridge.cs src\ProfileCard.cs src\SettingsForm.cs src\MainForm.cs src\Program.cs
 ```
 
-## Safety & Rollback
-- Reversible changes logged in `state_history.json`.
-- Settings dialog includes a single-click **Restore Windows Defaults** option.
-- Windows Defender, Firewall, and essential AMD/HP drivers remain intact.
+## Safety
+
+ModeSwitch should not disable Windows Defender, Windows Firewall, Windows Update, essential AMD/HP drivers, or core networking. Profile changes must be reversible and verified before the UI reports success.
