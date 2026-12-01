@@ -73,6 +73,8 @@ namespace ModeSwitch {
         // Null means preserve this device's current sleep setting.
         // 0 means Never. Windows sleep policy accepts whole minutes only.
         public int? sleepAfterMinutes { get; set; }
+        // Opt-in app-controlled idle sleep; 0 = disabled, 15 = experimental 15-second sleep.
+        public int sleepAfterSeconds { get; set; }
 
         public PowerSourceProfileSettings() {
             powerMode = PowerPreferenceNames.Balanced;
@@ -81,6 +83,7 @@ namespace ModeSwitch {
             gameDVR = 1;
             notifications = "Normal";
             sleepAfterMinutes = null;
+            sleepAfterSeconds = 0;
         }
 
         public PowerSourceProfileSettings Clone() {
@@ -90,7 +93,8 @@ namespace ModeSwitch {
                 gameMode = this.gameMode,
                 gameDVR = this.gameDVR,
                 notifications = this.notifications,
-                sleepAfterMinutes = this.sleepAfterMinutes
+                sleepAfterMinutes = this.sleepAfterMinutes,
+                sleepAfterSeconds = this.sleepAfterSeconds
             };
         }
     }
@@ -176,6 +180,7 @@ namespace ModeSwitch {
     }
 
     public class AppConfig {
+        public bool sleepDefaultsMigrated { get; set; }
         public string activeProfile { get; set; }
         public string previousProfile { get; set; }
         public string activePowerPreference { get; set; }
