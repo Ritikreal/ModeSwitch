@@ -46,7 +46,7 @@ namespace ModeSwitch {
     public sealed class PageWheelFilter : IMessageFilter {
         public bool PreFilterMessage(ref Message m) {
             if (m.Msg != 0x020A) return false;
-            Control c = Control.FromHandle(m.HWnd);
+            Control c = Control.FromChildHandle(m.HWnd);
             if (c == null) return false;
             Form form = c.FindForm();
             if (!(form is MainForm)) return false;
@@ -70,6 +70,10 @@ namespace ModeSwitch {
                     panel.ScrollPage(delta);
                     return true;
                 }
+            }
+            // Do not change a focused selector when the pointer is elsewhere.
+            for (Control x = c; x != null; x = x.Parent) {
+                if (x is ComboBox || x is NumericUpDown) return true;
             }
             return false;
         }
