@@ -6,7 +6,7 @@ using System.IO;
 using System.Windows.Forms;
 
 namespace ModeSwitch {
-    public class SettingsPanel : Panel {
+    public class SettingsPanel : InvisibleScrollPanel {
         private ComboBox cmbProfileEdit;
         private ComboBox cmbAcPower, cmbDcPower;
         private ComboBox cmbAcHz, cmbDcHz;
