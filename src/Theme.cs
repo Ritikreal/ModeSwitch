@@ -3,6 +3,44 @@ using System.Drawing;
 using System.Windows.Forms;
 
 namespace ModeSwitch {
+    public class InvisibleScrollPanel : Panel {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowScrollBar(IntPtr hwnd, int bar, bool show);
+        protected override void WndProc(ref Message m) {
+            base.WndProc(ref m);
+            if (m.Msg == 0x0005 || m.Msg == 0x0085 || m.Msg == 0x0047 || m.Msg == 0x0115 || m.Msg == 0x020A || m.Msg == 0x000F)
+                if (IsHandleCreated) ShowScrollBar(Handle, 3, false);
+        }
+    }
+    public class ThemedComboBox : ComboBox {
+        [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern int SetWindowTheme(IntPtr hwnd, string app, string id);
+        public ThemedComboBox() { DrawMode = DrawMode.OwnerDrawFixed; }
+        protected override void OnHandleCreated(EventArgs e) {
+            base.OnHandleCreated(e);
+            try { SetWindowTheme(Handle, Theme.IsLight ? "Explorer" : "DarkMode_CFD", null); } catch { }
+        }
+        protected override void OnDrawItem(DrawItemEventArgs e) {
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            using (var brush = new SolidBrush(selected ? Theme.AccentBg : Theme.SurfaceAlt)) e.Graphics.FillRectangle(brush, e.Bounds);
+            string value = e.Index >= 0 && e.Index < Items.Count ? GetItemText(Items[e.Index]) : Text;
+            TextRenderer.DrawText(e.Graphics, value, Font, e.Bounds, Theme.TextPrimary, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            e.DrawFocusRectangle();
+        }
+        protected override void WndProc(ref Message m) {
+            base.WndProc(ref m);
+            if (m.Msg == 0x000F && IsHandleCreated && !Theme.IsLight) {
+                using (Graphics g = Graphics.FromHwnd(Handle)) {
+                    int w = SystemInformation.VerticalScrollBarWidth;
+                    Rectangle rect = new Rectangle(Math.Max(1, Width-w-1),1,w-1,Math.Max(1,Height-2));
+                    using (var b = new SolidBrush(Theme.SurfaceAlt)) g.FillRectangle(b,rect);
+                    int x = rect.Left+rect.Width/2, y=rect.Top+rect.Height/2;
+                    using (var p = new Pen(Theme.TextSecondary,1.5f)) g.DrawLines(p,new Point[]{new Point(x-4,y-2),new Point(x,y+2),new Point(x+4,y-2)});
+                    using (var p = new Pen(Theme.Border)) g.DrawRectangle(p,0,0,Width-1,Height-1);
+                }
+            }
+        }
+    }
     public static class Theme {
         public static Color Canvas = Color.Black;         // #0F1012
         public static Color Surface = Color.FromArgb(12, 12, 12);        // #17191D
@@ -66,7 +104,7 @@ namespace ModeSwitch {
         }
 
         public static ComboBox CreateComboBox() {
-            ComboBox cb = new ComboBox {
+            ComboBox cb = new ThemedComboBox {
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = SurfaceAlt,
