@@ -38,6 +38,8 @@ namespace ModeSwitch {
         private bool _detailed;
         private TableLayoutPanel _shell;
         private Panel _navigation;
+        private TableLayoutPanel _workspace;
+        private FlowLayoutPanel _navFlow;
         private Button _viewToggle;
         private Control _powerSection, _displaySection;
         private Size _compactSize, _detailedSize;
@@ -72,7 +74,7 @@ namespace ModeSwitch {
 
         private void InitializeComponent() {
             Text = "ModeSwitch";
-            Size = new Size(940, 640);
+            Size = new Size(1100, 720);
             MinimumSize = new Size(760, 560);
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleDimensions = new SizeF(96F, 96F);
@@ -173,14 +175,22 @@ namespace ModeSwitch {
             tabSettings.Click += (s, e) => SelectTab("Settings");
             tabFlow.Controls.AddRange(new Control[] { tabProfiles, tabDashboard, tabAutomation, tabSettings });
             tabStrip.Controls.Add(tabFlow);
-            root.Controls.Add(tabStrip, 0, 1);
             _navigation = tabStrip;
+            _navFlow = tabFlow;
 
             // Content Host
-            contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
+            contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
             pageProfiles = BuildProfilesPage();
             contentHost.Controls.Add(pageProfiles);
-            root.Controls.Add(contentHost, 0, 2);
+            _workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent, Margin = new Padding(0) };
+            _workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
+            _workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            _workspace.Controls.Add(_navigation, 0, 0);
+            _workspace.Controls.Add(contentHost, 1, 0);
+            _navFlow.FlowDirection = FlowDirection.TopDown;
+            _navFlow.BackColor = Color.Transparent;
+            root.Controls.Add(_workspace, 0, 2);
 
             // Footer Status Bar
             Panel footer = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Padding = new Padding(12, 0, 12, 0) };
@@ -217,7 +227,8 @@ namespace ModeSwitch {
                 _detailed = detailed;
                 WindowState = FormWindowState.Normal;
                 _navigation.Visible = detailed;
-                _shell.RowStyles[1].Height = detailed ? 52 * _uiScale : 0;
+                _shell.RowStyles[1].Height = 0;
+                _workspace.ColumnStyles[0].Width = detailed ? 160 * _uiScale : 0;
                 _shell.RowStyles[0].Height = (detailed ? 100 : 78) * _uiScale;
                 _powerSection.Visible = detailed;
                 _displaySection.Visible = detailed;
@@ -257,19 +268,19 @@ namespace ModeSwitch {
             Button b = Theme.CreateButton(text, false);
             b.Width = 142;
             b.Height = 36;
-            b.Margin = new Padding(0, 0, 8, 0);
+            b.Margin = new Padding(0, 0, 8, 8);
             return b;
         }
 
         private Panel BuildProfilesPage() {
-            Panel container = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, AutoScroll = true };
+            Panel container = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, AutoScroll = true };
 
             TableLayoutPanel layout = new TableLayoutPanel {
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
-                BackColor = Theme.Canvas
+                BackColor = Color.Transparent
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
 
@@ -283,7 +294,7 @@ namespace ModeSwitch {
             layout.Controls.Add(section);
             TableLayoutPanel profileGrid = new TableLayoutPanel {
                 Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 2, RowCount = 2, Margin = new Padding(0), BackColor = Theme.Canvas
+                ColumnCount = 2, RowCount = 2, Margin = new Padding(0), BackColor = Color.Transparent
             };
             profileGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             profileGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
