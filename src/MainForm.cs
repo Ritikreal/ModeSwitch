@@ -277,7 +277,7 @@ namespace ModeSwitch {
         }
 
         private Panel BuildProfilesPage() {
-            Panel container = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, AutoScroll = true };
+            Panel container = new InvisibleScrollPanel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, AutoScroll = true };
 
             TableLayoutPanel layout = new TableLayoutPanel {
                 Dock = DockStyle.Top,
