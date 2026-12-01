@@ -235,7 +235,7 @@ namespace ModeSwitch {
                 Subtitle = subtitle,
                 IconSymbol = key == "Everyday" ? "EV" : (key == "Gaming" ? "GM" : (key == "Development" ? "DV" : "CS")),
                 Dock = DockStyle.Top,
-                Height = 132,
+                Height = 156,
                 Margin = new Padding(0, 0, 8, 10),
                 AccessibleName = title,
                 AccessibleDescription = subtitle,
