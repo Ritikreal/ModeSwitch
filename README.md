@@ -1,6 +1,6 @@
 # ModeSwitch
 
-**Version:** 0.9.0 beta 2 · [Release notes](RELEASE_NOTES.md) · [Download releases](https://github.com/Ritikreal/ModeSwitch/releases)
+**Version:** 0.9.0 beta 3 · [Release notes](RELEASE_NOTES.md) · [Download releases](https://github.com/Ritikreal/ModeSwitch/releases)
 
 **Windows compatibility:** Windows 10/11 (x64) with .NET Framework 4.8 is the primary target. Older laptops using Windows 10/11 are supported through capability detection and legacy power-scheme fallback, but hardware-specific behavior must be tested. Windows 7/8/8.1 and Windows on ARM are experimental/unverified; do not assume full compatibility.
 
