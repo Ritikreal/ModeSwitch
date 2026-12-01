@@ -235,6 +235,7 @@ namespace ModeSwitch {
             ComboBox combo = Theme.CreateComboBox();
             combo.Items.AddRange(new object[] {
                 "Keep current", "Never", "1 minute", "5 minutes", "15 minutes",
+                "15 seconds (experimental)",
                 "30 minutes", "60 minutes", "120 minutes"
             });
             combo.Location = new Point(x + 112, y);
@@ -244,8 +245,8 @@ namespace ModeSwitch {
             return combo;
         }
 
-        private static void SelectSleep(ComboBox combo, int? minutes) {
-            string value = !minutes.HasValue ? "Keep current" :
+        private static void SelectSleep(ComboBox combo, int? minutes, int seconds) {
+            string value = seconds == 15 ? "15 seconds (experimental)" : !minutes.HasValue ? "Keep current" :
                 minutes.Value == 0 ? "Never" : minutes.Value + (minutes.Value == 1 ? " minute" : " minutes");
             if (!combo.Items.Contains(value) && minutes.HasValue) combo.Items.Add(value);
             combo.SelectedItem = value;
@@ -255,6 +256,7 @@ namespace ModeSwitch {
             string selected = Convert.ToString(combo.SelectedItem);
             if (string.IsNullOrEmpty(selected) || selected == "Keep current") return null;
             if (selected == "Never") return 0;
+            if (selected == "15 seconds (experimental)") return null;
             string first = selected.Split(' ')[0];
             int minutes;
             if (!int.TryParse(first, out minutes) || minutes < 0 || minutes > 1440) return null;
@@ -339,9 +341,9 @@ namespace ModeSwitch {
             cmbAcPower.SelectedItem = PowerPreferenceNames.Normalize(ac.powerMode);
             cmbDcPower.SelectedItem = PowerPreferenceNames.Normalize(dc.powerMode);
             SelectHz(cmbAcHz, ac.refreshRateHz);
-            SelectSleep(cmbAcSleep, ac.sleepAfterMinutes);
+            SelectSleep(cmbAcSleep, ac.sleepAfterMinutes, ac.sleepAfterSeconds);
             SelectHz(cmbDcHz, dc.refreshRateHz);
-            SelectSleep(cmbDcSleep, dc.sleepAfterMinutes);
+            SelectSleep(cmbDcSleep, dc.sleepAfterMinutes, dc.sleepAfterSeconds);
             cmbAcNotif.SelectedItem = ac.notifications == "FocusAssist" ? "FocusAssist" : "Normal";
             cmbDcNotif.SelectedItem = dc.notifications == "FocusAssist" ? "FocusAssist" : "Normal";
             chkAcGameMode.Checked = ac.gameMode != 0;
@@ -351,6 +353,14 @@ namespace ModeSwitch {
         }
 
         private void SaveSelectedProfileFields() {
+            if (Convert.ToString(cmbAcSleep.SelectedItem) == "15 seconds (experimental)" ||
+                Convert.ToString(cmbDcSleep.SelectedItem) == "15 seconds (experimental)") {
+                if (MessageBox.Show(
+                    "EXPERIMENTAL: This will put the laptop to sleep after only 15 seconds without mouse or keyboard activity. It can interrupt reading, downloads, games, remote sessions and unsaved work. It works only while ModeSwitch is running.\r\n\r\nEnable this setting?",
+                    "Confirm 15-second idle sleep", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    return;
+            }
             AppConfig cfg = ConfigStore.LoadConfig();
             string key = cmbProfileEdit.SelectedItem != null ? cmbProfileEdit.SelectedItem.ToString() : ProfileNames.Everyday;
             ProfileDefinition def = cfg.profiles[key];
@@ -359,6 +369,7 @@ namespace ModeSwitch {
                 powerMode = cmbAcPower.SelectedItem != null ? cmbAcPower.SelectedItem.ToString() : PowerPreferenceNames.Balanced,
                 refreshRateHz = ParseHz(cmbAcHz),
                 sleepAfterMinutes = ParseSleep(cmbAcSleep),
+                sleepAfterSeconds = Convert.ToString(cmbAcSleep.SelectedItem) == "15 seconds (experimental)" ? 15 : 0,
                 notifications = cmbAcNotif.SelectedItem != null ? cmbAcNotif.SelectedItem.ToString() : "Normal",
                 gameMode = chkAcGameMode.Checked ? 1 : 0,
                 gameDVR = chkAcSuppressDvr.Checked ? 0 : 1
@@ -367,6 +378,7 @@ namespace ModeSwitch {
                 powerMode = cmbDcPower.SelectedItem != null ? cmbDcPower.SelectedItem.ToString() : PowerPreferenceNames.BatterySaver,
                 refreshRateHz = ParseHz(cmbDcHz),
                 sleepAfterMinutes = ParseSleep(cmbDcSleep),
+                sleepAfterSeconds = Convert.ToString(cmbDcSleep.SelectedItem) == "15 seconds (experimental)" ? 15 : 0,
                 notifications = cmbDcNotif.SelectedItem != null ? cmbDcNotif.SelectedItem.ToString() : "Normal",
                 gameMode = chkDcGameMode.Checked ? 1 : 0,
                 gameDVR = chkDcSuppressDvr.Checked ? 0 : 1
