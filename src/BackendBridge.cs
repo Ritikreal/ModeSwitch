@@ -61,15 +61,14 @@ namespace ModeSwitch {
                     };
                 }
 
-                // Apply power overlay cleanly in-process too so Modern Standby overlays are verified immediately.
-                string powerErr;
-                if (!NativeSystem.SetPowerModePreference(resolvedPowerMode, out powerErr)) {
-                    ConfigStore.Log("Bridge", "Power overlay note for " + normalized + ": " + powerErr);
-                }
+                // The PowerShell engine has already applied the power preference.
+                // Avoid repeating a second power-scheme change on every switch.
 
                 string hzNote = "Keep current";
                 bool hzChanged = false;
-                if (targetHz > 0) {
+                int currentW, currentH, currentHz;
+                NativeSystem.GetCurrentDisplayMode(out currentW, out currentH, out currentHz);
+                if (targetHz > 0 && targetHz != currentHz) {
                     string hzMsg;
                     hzChanged = NativeSystem.SetDisplayRefreshRate(targetHz, out hzMsg);
                     hzNote = hzMsg;
