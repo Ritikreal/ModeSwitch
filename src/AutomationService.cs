@@ -183,7 +183,7 @@ namespace ModeSwitch {
                 }
 
                 // Update hysteresis state for low battery threshold.
-                if (metrics.HasBattery && !metrics.IsPluggedIn && auto.batteryLowEnabled) {
+                if (metrics.HasBattery && metrics.BatteryPercent >= 0 && metrics.BatteryPercent <= 100 && !metrics.IsPluggedIn && auto.batteryLowEnabled) {
                     if (metrics.BatteryPercent <= auto.batteryLowThreshold) _batteryLowTriggered = true;
                     else if (metrics.BatteryPercent >= auto.batteryLowThreshold + 4) _batteryLowTriggered = false;
                 } else {
