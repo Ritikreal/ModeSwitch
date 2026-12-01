@@ -140,36 +140,49 @@ namespace ModeSwitch {
             }
 
             float scale = g.DpiX / 96f;
-            int pad = (int)(14 * scale);
-            int iconSize = (int)(32 * scale);
+            int pad = (int)(12 * scale);
+            int iconSize = (int)(28 * scale);
             Rectangle iconBox = new Rectangle(pad, pad, iconSize, iconSize);
-            using (GraphicsPath iconPath = GetRoundedRectangle(iconBox, Math.Max(2, (int)(7 * scale))))
+            using (GraphicsPath iconPath = GetRoundedRectangle(iconBox, Math.Max(2, (int)(6 * scale))))
             using (SolidBrush iconBg = new SolidBrush(_isActive ? Theme.AccentBg : Theme.SurfaceAlt))
-            using (SolidBrush iconFg = new SolidBrush(_isActive ? Theme.AccentBright : Theme.TextPrimary))
-            using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
+            using (Pen pen = new Pen(_isActive ? Theme.AccentBright : Theme.TextSecondary, Math.Max(1f, 1.5f * scale))) {
                 g.FillPath(iconBg, iconPath);
-                g.DrawString(IconSymbol ?? "", FontIcon, iconFg, iconBox, center);
-            }
-            int badgeWidth = (int)(66 * scale);
-            Rectangle badgeRect = new Rectangle(Width - badgeWidth - pad, pad, badgeWidth, (int)(22 * scale));
-            if (_isActive) {
-                using (GraphicsPath badgePath = GetRoundedRectangle(badgeRect, Math.Max(2, (int)(10 * scale))))
-                using (SolidBrush badgeBg = new SolidBrush(ColorBadgeBg))
-                using (SolidBrush badgeFg = new SolidBrush(Theme.AccentBright))
-                using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
-                    g.FillPath(badgeBg, badgePath);
-                    g.DrawString("ACTIVE", FontBadge, badgeFg, badgeRect, center);
+                var state = g.Save();
+                g.TranslateTransform(iconBox.X + iconSize / 2f, iconBox.Y + iconSize / 2f);
+                g.ScaleTransform(scale, scale);
+                pen.Width = 1.5f;
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                if (ProfileKey == "Everyday") {
+                    g.DrawRectangle(pen, -8, -6, 16, 11); g.DrawLine(pen, 0, 5, 0, 8); g.DrawLine(pen, -5, 8, 5, 8);
+                } else if (ProfileKey == "Gaming") {
+                    g.DrawEllipse(pen, -9, -5, 18, 11); g.DrawLine(pen, -6, 0, -2, 0); g.DrawLine(pen, -4, -2, -4, 2); g.DrawEllipse(pen, 3, -2, 1, 1); g.DrawEllipse(pen, 6, 1, 1, 1);
+                } else if (ProfileKey == "Development") {
+                    g.DrawLines(pen, new Point[] { new Point(-3,-5), new Point(-8,0), new Point(-3,5) }); g.DrawLines(pen, new Point[] { new Point(3,-5), new Point(8,0), new Point(3,5) });
+                } else {
+                    for (int y = -6; y <= 6; y += 6) { g.DrawLine(pen, -8,y,8,y); g.DrawEllipse(pen, y / 2 - 2,y - 2,4,4); }
                 }
+                g.Restore(state);
             }
-            int top = pad + iconSize + (int)(5 * scale);
-            int width = Math.Max(1, Width - 2 * pad);
+            int x = pad + iconSize + (int)(10 * scale);
+            int badgeWidth = (int)(58 * scale);
+            int width = Math.Max(1, Width - x - pad - (_isActive ? badgeWidth + pad : 0));
             using (StringFormat single = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
             using (SolidBrush title = new SolidBrush(Enabled ? Theme.TextPrimary : Theme.TextMuted))
             using (SolidBrush secondary = new SolidBrush(Theme.TextSecondary))
             using (SolidBrush detail = new SolidBrush(_isActive ? Theme.AccentBright : Theme.TextSecondary)) {
-                g.DrawString(Title ?? "", FontTitle, title, new RectangleF(pad, top, width, 21 * scale), single);
-                g.DrawString(Subtitle ?? "", FontSubtitle, secondary, new RectangleF(pad, top + 21 * scale, width, 18 * scale), single);
-                g.DrawString(DetailText ?? "", FontDetail, detail, new RectangleF(pad, top + 40 * scale, width, Math.Max(1, Height - top - 40 * scale - 4 * scale)));
+                g.DrawString(Title ?? "", FontTitle, title, new RectangleF(x, pad, width, 20 * scale), single);
+                g.DrawString(Subtitle ?? "", FontSubtitle, secondary, new RectangleF(x, pad + 21 * scale, Math.Max(1, Width-x-pad), 18 * scale), single);
+                g.DrawString(DetailText ?? "", FontDetail, detail, new RectangleF(x, pad + 42 * scale, Math.Max(1, Width-x-pad), Math.Max(1, Height-pad-42*scale)));
+            }
+            if (_isActive) {
+                Rectangle badgeRect = new Rectangle(Width-badgeWidth-pad, pad, badgeWidth, (int)(20*scale));
+                using (GraphicsPath badgePath = GetRoundedRectangle(badgeRect, Math.Max(2,(int)(8*scale))))
+                using (SolidBrush badgeBg = new SolidBrush(ColorBadgeBg))
+                using (SolidBrush badgeFg = new SolidBrush(Theme.AccentBright))
+                using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
+                    g.FillPath(badgeBg,badgePath); g.DrawString("ACTIVE",FontBadge,badgeFg,badgeRect,center);
+                }
             }
             if (_isFocused) {
                 Rectangle focus = Rectangle.Inflate(rect, -5, -5);
