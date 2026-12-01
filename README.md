@@ -1,6 +1,6 @@
 # ModeSwitch
 
-**Version:** 0.9.0 beta 1 · [Release notes](RELEASE_NOTES.md) · [Download releases](https://github.com/Ritikreal/ModeSwitch/releases)
+**Version:** 0.9.0 beta 2 · [Release notes](RELEASE_NOTES.md) · [Download releases](https://github.com/Ritikreal/ModeSwitch/releases)
 
 **Windows compatibility:** Windows 10/11 (x64) with .NET Framework 4.8 is the primary target. Older laptops using Windows 10/11 are supported through capability detection and legacy power-scheme fallback, but hardware-specific behavior must be tested. Windows 7/8/8.1 and Windows on ARM are experimental/unverified; do not assume full compatibility.
 
@@ -77,3 +77,7 @@ The GitHub Actions workflow in `.github/workflows/windows-release.yml` builds a 
 ## License and attribution
 
 ModeSwitch is released under **GPL-3.0**. The memory-cleaning adapter was derived from the approach in [Mem Reduct](https://github.com/henrypp/memreduct), copyright 2011–2026 Henry++. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### EXE distribution
+
+Setup EXE installs into the current user's LocalAppData and adds a Start menu shortcut. Portable EXE is a self-extracting package into a separate LocalAppData folder, without an uninstaller; it is not a true single-binary runtime. Existing config and baseline files are retained. ZIP remains available. Restore original system settings before uninstalling. All packages are unsigned.
