@@ -368,10 +368,15 @@ namespace ModeSwitch {
             memory.Controls.Add(_compactClean);
             _memoryPolicy = Theme.CreateComboBox();
             _memoryPolicy.Items.AddRange(new object[] { "Manual only", "Every 15 minutes", "Every 30 minutes", "Every 60 minutes", "RAM above 80%", "RAM above 90%" });
-            _memoryPolicy.SelectedIndex = 0;
+            int savedPolicy = 0;
+            try { savedPolicy = Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "MemoryPolicy", 0)); } catch { }
+            _memoryPolicy.SelectedIndex = Math.Max(0, Math.Min(_memoryPolicy.Items.Count - 1, savedPolicy));
             _memoryPolicy.Location = new Point(175, 40);
             _memoryPolicy.Size = new Size(200, 30);
-            _memoryPolicy.SelectedIndexChanged += (sender, e) => { _lastMemoryAttempt = DateTime.UtcNow; };
+            _memoryPolicy.SelectedIndexChanged += (sender, e) => {
+                _lastMemoryAttempt = DateTime.UtcNow;
+                try { Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "MemoryPolicy", _memoryPolicy.SelectedIndex); } catch (Exception ex) { ConfigStore.Log("Memory", ex.Message); }
+            };
             memory.Controls.Add(_memoryPolicy);
             layout.Controls.Add(memory);
             container.Controls.Add(layout);
@@ -528,6 +533,7 @@ namespace ModeSwitch {
             trayCustom = new ToolStripMenuItem("Custom", null, async (s, e) => await SwitchProfileAsync(ProfileNames.Custom, false));
             trayMenu.Items.AddRange(new ToolStripItem[] { trayEveryday, trayGaming, trayDev, trayCustom });
 
+            trayMenu.Items.Add("Clean memory", null, async (s, e) => await CleanCompactMemoryAsync());
             trayMenu.Items.Add("Restore Previous Profile", null, async (s, e) => await RestorePreviousAsync());
             trayMenu.Items.Add(new ToolStripSeparator());
 
@@ -817,7 +823,7 @@ namespace ModeSwitch {
         }
 
         private async Task CleanCompactMemoryAsync() {
-            if (_memoryBusy) return;
+            if (_memoryBusy || _compactClean == null) return;
             _memoryBusy = true;
             _lastMemoryAttempt = DateTime.UtcNow;
             _compactClean.Enabled = false;
