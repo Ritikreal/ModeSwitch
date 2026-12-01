@@ -48,6 +48,12 @@ namespace ModeSwitch {
                 Padding = new Padding(0, 4, 0, 14)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            Label pageTitle = Theme.CreateSectionTitle("Preferences");
+            pageTitle.Margin = new Padding(0, 8, 0, 4);
+            root.Controls.Add(pageTitle);
+            Label pageSubtitle = Theme.CreateMutedLabel("Configure profiles, startup and safe restoration");
+            pageSubtitle.Margin = new Padding(0, 0, 0, 12);
+            root.Controls.Add(pageSubtitle);
 
             // 1. Per-Profile AC / DC Editor Card
             Panel profCard = Theme.CreateCardPanel();
@@ -172,6 +178,7 @@ namespace ModeSwitch {
             btnCaptureBaseline.Size = new Size(136, 30);
             btnCaptureBaseline.Location = new Point(14, 144);
             btnCaptureBaseline.Click += (s, e) => {
+                if (MessageBox.Show("Replace the original baseline with the current Windows settings? This changes what Restore Original will restore.", "Confirm baseline replacement", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 BaselineSnapshot snap = ConfigStore.EnsureBaselineCaptured(true);
                 UpdateBaselineLabel();
                 ShowNote(snap != null, snap != null ? "Captured current Windows settings as baseline." : "Baseline capture failed.");
