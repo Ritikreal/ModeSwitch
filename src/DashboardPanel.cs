@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ModeSwitch {
@@ -39,11 +40,17 @@ namespace ModeSwitch {
                 Padding = new Padding(0, 4, 0, 8)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            Label pageTitle = Theme.CreateSectionTitle("System dashboard");
+            pageTitle.Margin = new Padding(0, 8, 0, 4);
+            root.Controls.Add(pageTitle);
+            Label pageSubtitle = Theme.CreateMutedLabel("Live hardware readings and manual workloads");
+            pageSubtitle.Margin = new Padding(0, 0, 0, 12);
+            root.Controls.Add(pageSubtitle);
 
             // 2x2 Metrics Grid
             TableLayoutPanel grid = new TableLayoutPanel {
                 Dock = DockStyle.Top,
-                Height = 200,
+                Height = 240,
                 ColumnCount = 2,
                 RowCount = 2,
                 BackColor = Theme.Canvas,
@@ -83,9 +90,13 @@ namespace ModeSwitch {
             btnRefresh.Size = new Size(86, 28);
             btnRefresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnRefresh.Location = new Point(devCard.Width - 102, 10);
-            btnRefresh.Click += (s, e) => {
-                _caps = NativeSystem.ProbeCapabilities();
-                UpdateMetrics(_lastMetrics ?? NativeSystem.CollectMetrics(), _caps);
+            btnRefresh.Click += async (s, e) => {
+                btnRefresh.Enabled = false;
+                try {
+                    var caps = await Task.Run(() => NativeSystem.ProbeCapabilities());
+                    var metrics = await Task.Run(() => NativeSystem.CollectMetrics());
+                    if (!IsDisposed) UpdateMetrics(metrics, caps);
+                } finally { if (!IsDisposed) btnRefresh.Enabled = true; }
             };
             devCard.Resize += (s, e) => { btnRefresh.Left = devCard.ClientSize.Width - btnRefresh.Width - 14; };
             devCard.Controls.Add(btnRefresh);
@@ -115,7 +126,8 @@ namespace ModeSwitch {
                 btnDockerToggle.Enabled = false;
                 await BackendBridge.ToggleWorkloadAsync("Docker", start);
                 btnDockerToggle.Enabled = true;
-                UpdateMetrics(NativeSystem.CollectMetrics(), _caps);
+                var metrics = await Task.Run(() => NativeSystem.CollectMetrics());
+                if (!IsDisposed) UpdateMetrics(metrics, _caps);
             };
 
             lblOllamaStatus = new Label { Text = "Ollama: Checking...", Font = Theme.FontBodyBold, ForeColor = Theme.TextPrimary, Location = new Point(320, 124), Size = new Size(190, 24) };
@@ -127,7 +139,8 @@ namespace ModeSwitch {
                 btnOllamaToggle.Enabled = false;
                 await BackendBridge.ToggleWorkloadAsync("Ollama", start);
                 btnOllamaToggle.Enabled = true;
-                UpdateMetrics(NativeSystem.CollectMetrics(), _caps);
+                var metrics = await Task.Run(() => NativeSystem.CollectMetrics());
+                if (!IsDisposed) UpdateMetrics(metrics, _caps);
             };
 
             devCard.Controls.Add(lblDockerStatus);
@@ -145,8 +158,8 @@ namespace ModeSwitch {
             tile.Margin = new Padding(0, 5, 5, 5);
 
             Label lblHead = new Label { Text = heading, Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(12, 10), AutoSize = true };
-            lblPrimary = new Label { Text = "--", Font = Theme.FontMetric, ForeColor = Theme.TextPrimary, Location = new Point(12, 30), Size = new Size(340, 28) };
-            lblSecondary = new Label { Text = "--", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(12, 60), Size = new Size(340, 22) };
+            lblPrimary = new Label { Text = "--", Font = Theme.FontMetric, ForeColor = Theme.TextPrimary, Location = new Point(12, 30), Size = new Size(340, 28), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, AutoEllipsis = true };
+            lblSecondary = new Label { Text = "--", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(12, 60), Size = new Size(340, 22), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, AutoEllipsis = true };
 
             tile.Controls.Add(lblHead);
             tile.Controls.Add(lblPrimary);
