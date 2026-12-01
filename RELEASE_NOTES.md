@@ -1,4 +1,4 @@
-# ModeSwitch 0.9.0 beta 1
+# ModeSwitch 0.9.0 beta 2
 
 **Prerelease — experimental, not verified as a stable release on real laptops.**
 
@@ -27,6 +27,10 @@ GPL-3.0. Includes code based on Mem Reduct (c) Henry++ 2011–2026. See `LICENSE
 
 ## Distribution
 
-Official portable ZIP: GitHub Releases for tag `v0.9.0-beta.1`. The ZIP is assembled on a Windows GitHub Actions runner and its checksum is supplied as `SHA256SUMS.txt`. The installation is portable: extract all files, then run `ModeSwitch.exe`.
+Official portable ZIP: GitHub Releases for tag `v0.9.0-beta.2`. The ZIP is assembled on a Windows GitHub Actions runner and its checksum is supplied as `SHA256SUMS.txt`. The installation is portable: extract all files, then run `ModeSwitch.exe`.
 
 The beta does not update or overwrite the existing installed executable, and the branch `main` remains unchanged until hardware testing and review.
+
+### EXE distribution
+
+Setup EXE installs into the current user's LocalAppData and adds a Start menu shortcut. Portable EXE is a self-extracting package into a separate LocalAppData folder, without an uninstaller; it is not a true single-binary runtime. Existing config and baseline files are retained. ZIP remains available. Restore original system settings before uninstalling. All packages are unsigned.
