@@ -185,6 +185,19 @@ namespace ModeSwitch {
             return OverlayBalanced;
         }
 
+        public static string GetEffectivePowerModeLabel() {
+            // Classic ACPI laptops use plan GUIDs instead of the newer overlay scheme.
+            List<Guid> overlays = GetSupportedOverlayGuids();
+            if (overlays.Count == 0) {
+                Guid scheme = GetActivePowerSchemeGuid();
+                if (scheme == SchemePowerSaver) return PowerPreferenceNames.BatterySaver;
+                if (scheme == SchemeHighPerf) return PowerPreferenceNames.Performance;
+                if (scheme == SchemeBalanced) return PowerPreferenceNames.Balanced;
+                return PowerPreferenceNames.Custom;
+            }
+            return MapOverlayToLabel(GetActiveOverlayGuid());
+        }
+
         public static string MapOverlayToLabel(Guid overlay) {
             if (overlay == OverlayEfficiency) return PowerPreferenceNames.BatterySaver;
             if (overlay == OverlayPerformance) return PowerPreferenceNames.Performance;
@@ -457,7 +470,7 @@ namespace ModeSwitch {
 
             Guid overlay = GetActiveOverlayGuid();
             m.ActiveOverlayGuid = overlay.ToString();
-            m.ActivePowerMode = MapOverlayToLabel(overlay);
+            m.ActivePowerMode = GetEffectivePowerModeLabel();
 
             int w, h, hz;
             GetCurrentDisplayMode(out w, out h, out hz);
