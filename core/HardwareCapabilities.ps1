@@ -34,6 +34,28 @@ public static class ModeSwitchNativePS {
 
     [DllImport("powrprof.dll")]
     private static extern uint PowerSetActiveScheme(IntPtr UserRootPowerKey, ref Guid SchemeGuid);
+    private static readonly Guid SleepSubGroup = new Guid("238c9fa8-0aad-41ed-83f4-97be242c8f20");
+    private static readonly Guid SleepIdleSetting = new Guid("29f6c1db-86da-48c5-9fdb-f2b67b1f44da");
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerReadACValueIndex(IntPtr root, ref Guid scheme, ref Guid group,
+        ref Guid setting, out uint value);
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerReadDCValueIndex(IntPtr root, ref Guid scheme, ref Guid group,
+        ref Guid setting, out uint value);
+
+    public static long[] GetSleepTimeoutSeconds(string schemeText) {
+        Guid scheme;
+        if (!Guid.TryParse(schemeText, out scheme)) return new long[] { -1, -1 };
+        Guid group = SleepSubGroup, setting = SleepIdleSetting;
+        uint ac, dc;
+        try {
+            uint resultAc = PowerReadACValueIndex(IntPtr.Zero, ref scheme, ref group, ref setting, out ac);
+            uint resultDc = PowerReadDCValueIndex(IntPtr.Zero, ref scheme, ref group, ref setting, out dc);
+            return new long[] { resultAc == 0 ? (long)ac : -1L, resultDc == 0 ? (long)dc : -1L };
+        } catch { return new long[] { -1L, -1L }; }
+    }
+
 
     [DllImport("powrprof.dll")]
     private static extern uint PowerGetActualOverlayScheme(out Guid ActualOverlayGuid);
