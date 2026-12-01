@@ -291,8 +291,13 @@ function Apply-Profile {
             $sleepMinutes = [int]$resolved.SleepMinutes
             if ($sleepMinutes -lt 0 -or $sleepMinutes -gt 1440) { throw 'Invalid sleep timeout in profile settings.' }
             Save-SleepBaselineForScheme
-            & powercfg.exe /change $(if ($resolvedSource -eq 'AC') { 'standby-timeout-ac' } else { 'standby-timeout-dc' }) $sleepMinutes | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "powercfg sleep timeout update failed (exit $LASTEXITCODE)." }
+            $activeSleepScheme = [ModeSwitchNativePS]::GetActiveSchemeGuid()
+            $currentSleepTimeouts = [ModeSwitchNativePS]::GetSleepTimeoutSeconds($activeSleepScheme)
+            $currentSeconds = if ($resolvedSource -eq 'AC') { [long]$currentSleepTimeouts[0] } else { [long]$currentSleepTimeouts[1] }
+            if ($currentSeconds -ne ([long]$sleepMinutes * 60)) {
+                & powercfg.exe /change $(if ($resolvedSource -eq 'AC') { 'standby-timeout-ac' } else { 'standby-timeout-dc' }) $sleepMinutes | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "powercfg sleep timeout update failed (exit $LASTEXITCODE)." }
+            }
             Write-EngineLog "Applied $resolvedSource idle sleep policy: $sleepMinutes minute(s), zero = never."
         }
 
