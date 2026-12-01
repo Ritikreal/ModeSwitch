@@ -193,7 +193,7 @@ function Resolve-ProfileSourceConfig {
         RefreshRateHz = $refreshHz
         GameMode      = $gameMode
         GameDVR       = $gameDvr
-        Notifications = $notifications,
+        Notifications = $notifications
         SleepMinutes  = $sleepMinutes
     }
 }
