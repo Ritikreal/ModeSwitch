@@ -170,6 +170,11 @@ namespace ModeSwitch {
                     allowOllama = allowOllama,
                     allowDocker = allowDocker
                 };
+                // Only new profiles should receive default AC/DC settings.
+                // ProfileDefinition itself creates generic Balanced settings, so clear
+                // them here to allow the intended per-profile defaults to populate.
+                def.ac = null;
+                def.dc = null;
                 map[key] = def;
             }
             if (string.IsNullOrWhiteSpace(def.description)) def.description = desc;
