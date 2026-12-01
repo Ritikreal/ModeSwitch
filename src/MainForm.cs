@@ -42,6 +42,11 @@ namespace ModeSwitch {
         private Control _powerSection, _displaySection;
         private Size _compactSize, _detailedSize;
         private float _uiScale = 1f;
+        private Bitmap _wallpaper;
+        private ComboBox _appearance;
+        private static string ReadAppearance() {
+            try { return Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "Appearance", "Follow Windows")); } catch { return "Follow Windows"; }
+        }
         private bool _minimizeToTray = true;
         private bool _allowCloseExit;
 
@@ -49,7 +54,9 @@ namespace ModeSwitch {
 
         public MainForm(bool startMinimized) {
             _startMinimized = startMinimized;
+            Theme.ApplyAppearance(ReadAppearance());
             InitializeComponent();
+            ApplyWallpaper();
             SetupTray();
             _automation = new AutomationService(
                 this,
@@ -96,7 +103,7 @@ namespace ModeSwitch {
             _shell = root;
 
             // Header
-            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
+            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
             Label eyebrow = new Label { Text = "MODESWITCH  /  GRAPHITE PRO", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
             Label title = new Label { Text = "System control", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
             lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 48), Size = new Size(440, 24), AutoEllipsis = true };
@@ -134,9 +141,27 @@ namespace ModeSwitch {
             };
             header.Controls.AddRange(new Control[] { eyebrow, title, lblHeaderSummary, btnRestorePrev, btnQuickAuto, _viewToggle });
             root.Controls.Add(header, 0, 0);
+            _appearance = Theme.CreateComboBox();
+            _appearance.Items.AddRange(new object[] { "Follow Windows", "Dark", "Light" });
+            _appearance.SelectedItem = ReadAppearance();
+            if (_appearance.SelectedIndex < 0) _appearance.SelectedIndex = 0;
+            _appearance.Size = new Size(138, 30);
+            _appearance.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _appearance.AccessibleName = "Appearance settings";
+            _appearance.SelectedIndexChanged += (s, e) => {
+                try {
+                    Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "Appearance", _appearance.SelectedItem.ToString());
+                    MessageBox.Show("Appearance saved. Reopen ModeSwitch to apply the new palette.", "Appearance");
+                } catch (Exception ex) { MessageBox.Show(ex.Message, "Appearance"); }
+            };
+            header.Controls.Add(_appearance);
+            header.Resize += (s, e) => {
+                _appearance.Left = Math.Max(0, _viewToggle.Left - _appearance.Width - (int)(8 * _uiScale));
+                _appearance.Top = 0;
+            };
 
             // Segmented Tab Strip
-            Panel tabStrip = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, Padding = new Padding(0, 4, 0, 6) };
+            Panel tabStrip = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(0, 4, 0, 6) };
             FlowLayoutPanel tabFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, WrapContents = false };
             tabProfiles = CreateNavButton("Profiles");
             tabDashboard = CreateNavButton("Dashboard");
@@ -196,6 +221,7 @@ namespace ModeSwitch {
                 _shell.RowStyles[0].Height = (detailed ? 100 : 78) * _uiScale;
                 _powerSection.Visible = detailed;
                 _displaySection.Visible = detailed;
+                _appearance.Visible = detailed;
                 btnRestorePrev.Visible = detailed;
                 btnQuickAuto.Visible = detailed;
                 _viewToggle.Text = detailed ? "Switcher view" : "Detailed view";
@@ -205,6 +231,26 @@ namespace ModeSwitch {
                 Size = new Size(Math.Min(work.Width, desired.Width), Math.Min(work.Height, desired.Height));
                 SelectTab(detailed ? "Dashboard" : "Profiles");
             } finally { ResumeLayout(true); }
+        }
+
+        private void ApplyWallpaper() {
+            try {
+                string path = Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Desktop", "WallPaper", ""));
+                if (!File.Exists(path)) return;
+                using (Image source = Image.FromFile(path)) {
+                    int w = 1280, h = 800;
+                    _wallpaper = new Bitmap(w, h);
+                    using (Graphics g = Graphics.FromImage(_wallpaper)) {
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        float zoom = Math.Max((float)w/source.Width, (float)h/source.Height);
+                        float sw = source.Width*zoom, sh = source.Height*zoom;
+                        g.DrawImage(source, (w-sw)/2, (h-sh)/2, sw, sh);
+                        using (SolidBrush tint = new SolidBrush(Color.FromArgb(Theme.IsLight ? 218 : 190, Theme.Canvas))) g.FillRectangle(tint, 0, 0, w, h);
+                    }
+                }
+                _shell.BackgroundImage = _wallpaper;
+                _shell.BackgroundImageLayout = ImageLayout.Stretch;
+            } catch { }
         }
 
         private Button CreateNavButton(string text) {
@@ -505,6 +551,7 @@ namespace ModeSwitch {
             }
             if (trayMenu != null) trayMenu.Dispose();
             if (currentIcon != null) currentIcon.Dispose();
+            if (_wallpaper != null) { _shell.BackgroundImage = null; _wallpaper.Dispose(); }
             base.OnFormClosing(e);
         }
 
