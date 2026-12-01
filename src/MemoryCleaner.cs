@@ -188,7 +188,8 @@ namespace ModeSwitch {
                     try {
                         TokenPrivileges discarded;
                         uint length;
-                        AdjustTokenPrivileges(_token, false, ref _previous, 0, out discarded, out length);
+                        AdjustTokenPrivileges(_token, false, ref _previous,
+                            (uint)Marshal.SizeOf(typeof(TokenPrivileges)), out discarded, out length);
                     } catch { }
                 }
                 CloseHandle(_token);
