@@ -122,15 +122,20 @@ namespace ModeSwitch {
             }
 
             Rectangle rect = new Rectangle(1, 1, Math.Max(10, Width - 3), Math.Max(10, Height - 3));
-            Color currentBg = _isActive ? ColorBgActive : (_isHovered ? ColorBgHover : ColorBgNormal);
-            if (_isPressed) currentBg = Color.FromArgb(24, 44, 36);
-            Color currentBorder = _isActive ? ColorBorderActive : ((_isHovered || _isFocused) ? ColorBorderHover : ColorBorderNormal);
+            Color currentBg = _isActive ? Theme.AccentBg : (_isHovered ? Theme.SurfaceHover : Theme.Surface);
+            if (_isPressed) currentBg = Theme.SurfaceHover;
+            Color currentBorder = _isActive ? Theme.Accent : ((_isHovered || _isFocused) ? Theme.TextMuted : Theme.Border);
 
             using (GraphicsPath path = GetRoundedRectangle(rect, 9))
-            using (SolidBrush bgBrush = new SolidBrush(currentBg))
+            using (LinearGradientBrush bgBrush = new LinearGradientBrush(rect, currentBg, _isActive ? Theme.Surface : Theme.SurfaceAlt, LinearGradientMode.ForwardDiagonal))
             using (Pen borderPen = new Pen(currentBorder, _isActive ? 1.5f : 1f)) {
                 g.FillPath(bgBrush, path);
                 g.DrawPath(borderPen, path);
+                if (_isActive) {
+                    for (int i = 1; i <= 3; i++) {
+                        using (Pen glow = new Pen(Color.FromArgb(35 / i, Theme.Accent), i * 3f)) g.DrawPath(glow, path);
+                    }
+                }
             }
 
             if (_isActive) {
@@ -178,7 +183,7 @@ namespace ModeSwitch {
             if (_isActive) {
                 Rectangle badgeRect = new Rectangle(Width-badgeWidth-pad, pad, badgeWidth, (int)(20*scale));
                 using (GraphicsPath badgePath = GetRoundedRectangle(badgeRect, Math.Max(2,(int)(8*scale))))
-                using (SolidBrush badgeBg = new SolidBrush(ColorBadgeBg))
+                using (SolidBrush badgeBg = new SolidBrush(Theme.AccentBg))
                 using (SolidBrush badgeFg = new SolidBrush(Theme.AccentBright))
                 using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
                     g.FillPath(badgeBg,badgePath); g.DrawString("ACTIVE",FontBadge,badgeFg,badgeRect,center);
