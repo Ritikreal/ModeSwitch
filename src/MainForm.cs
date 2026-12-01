@@ -33,6 +33,10 @@ namespace ModeSwitch {
         private Panel contentHost;
         private Panel pageProfiles;
         private DashboardPanel pageDashboard;
+        private Panel pageMemory;
+        private Button tabMemory;
+        private Label memoryDetail;
+        private MemoryHistoryGraph detailGraph;
         private AutomationPanel pageAutomation;
         private SettingsPanel pageSettings;
 
@@ -186,14 +190,16 @@ namespace ModeSwitch {
             Panel tabStrip = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, Padding = new Padding(0, 4, 0, 6) };
             FlowLayoutPanel tabFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, WrapContents = false };
             tabProfiles = CreateNavButton("Profiles");
-            tabDashboard = CreateNavButton("Dashboard");
+            tabDashboard = CreateNavButton("Overview");
+            tabMemory = CreateNavButton("Memory");
+            tabMemory.Click += (s, e) => SelectTab("Memory");
             tabAutomation = CreateNavButton("Automation");
             tabSettings = CreateNavButton("Settings");
             tabProfiles.Click += (s, e) => SelectTab("Profiles");
             tabDashboard.Click += (s, e) => SelectTab("Dashboard");
             tabAutomation.Click += (s, e) => SelectTab("Automation");
             tabSettings.Click += (s, e) => SelectTab("Settings");
-            tabFlow.Controls.AddRange(new Control[] { tabProfiles, tabDashboard, tabAutomation, tabSettings });
+            tabFlow.Controls.AddRange(new Control[] { tabProfiles, tabDashboard, tabMemory, tabAutomation, tabSettings });
             tabStrip.Controls.Add(tabFlow);
             _navigation = tabStrip;
             _navFlow = tabFlow;
@@ -454,6 +460,29 @@ namespace ModeSwitch {
         }
 
         private void BuildAuxiliaryTabs() {
+            pageMemory = new InvisibleScrollPanel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, AutoScroll = true, Visible = false };
+            Panel memoryCard = Theme.CreateCardPanel();
+            memoryCard.Dock = DockStyle.Top;
+            memoryCard.Height = 260;
+            memoryDetail = Theme.CreateMutedLabel("Waiting for RAM readings");
+            memoryDetail.Location = new Point(16, 16);
+            memoryDetail.AutoSize = true;
+            memoryCard.Controls.Add(memoryDetail);
+            detailGraph = new MemoryHistoryGraph { Location = new Point(16, 48), Size = new Size(420, 110), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            memoryCard.Controls.Add(detailGraph);
+            Button clean = Theme.CreateButton("Clean memory", true);
+            clean.Location = new Point(16, 174);
+            clean.Size = new Size(160, 36);
+            clean.Click += async (s, e) => await CleanCompactMemoryAsync();
+            memoryCard.Controls.Add(clean);
+            Button policy = Theme.CreateButton("Cleanup settings", false);
+            policy.Location = new Point(190, 174);
+            policy.Size = new Size(160, 36);
+            policy.Click += (s, e) => SelectTab("Profiles");
+            memoryCard.Controls.Add(policy);
+            pageMemory.Controls.Add(memoryCard);
+            ScaleAuxiliaryPage(pageMemory);
+            contentHost.Controls.Add(pageMemory);
             pageDashboard = new DashboardPanel(_caps) { Visible = false };
             pageAutomation = new AutomationPanel(_automation) { Visible = false };
             pageSettings = new SettingsPanel(
@@ -482,14 +511,16 @@ namespace ModeSwitch {
 
         private void SelectTab(string tabName) {
             pageProfiles.Visible = tabName == "Profiles";
+            if (pageMemory != null) pageMemory.Visible = tabName == "Memory";
             if (pageDashboard != null) pageDashboard.Visible = tabName == "Dashboard";
             if (pageAutomation != null) pageAutomation.Visible = tabName == "Automation";
             if (pageSettings != null) pageSettings.Visible = tabName == "Settings";
 
-            Control selected = tabName == "Profiles" ? (Control)pageProfiles : tabName == "Dashboard" ? (Control)pageDashboard : tabName == "Automation" ? (Control)pageAutomation : pageSettings;
+            Control selected = tabName == "Profiles" ? (Control)pageProfiles : tabName == "Dashboard" ? (Control)pageDashboard : tabName == "Automation" ? (Control)pageAutomation : tabName == "Memory" ? (Control)pageMemory : pageSettings;
             if (selected != null) { selected.Dock = DockStyle.Fill; selected.BringToFront(); selected.Invalidate(true); }
             StyleNavButton(tabProfiles, tabName == "Profiles");
             StyleNavButton(tabDashboard, tabName == "Dashboard");
+            StyleNavButton(tabMemory, tabName == "Memory");
             StyleNavButton(tabAutomation, tabName == "Automation");
             StyleNavButton(tabSettings, tabName == "Settings");
 
@@ -914,6 +945,8 @@ namespace ModeSwitch {
         private void OnMetricsUpdated(SystemMetrics m) {
             if (IsDisposed || m == null) return;
             _lastMetrics = m;
+            if (memoryDetail != null) memoryDetail.Text = string.Format("RAM: {0:0}% · {1:N0} / {2:N0} MB", m.RamPercent, m.RamUsedMb, m.RamTotalMb);
+            if (detailGraph != null && m.RamTotalMb > 0) detailGraph.AddSample(m.RamPercent);
             if (_compactRam != null) _compactRam.Text = string.Format("RAM: {0:0}% · {1:N0} / {2:N0} MB", m.RamPercent, m.RamUsedMb, m.RamTotalMb);
             if (_memoryGraph != null && m.RamTotalMb > 0) _memoryGraph.AddSample(m.RamPercent);
             if (_compactRamBar != null) _compactRamBar.Value = (int)Math.Max(0, Math.Min(100, m.RamPercent));
