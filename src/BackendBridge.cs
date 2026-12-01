@@ -199,6 +199,19 @@ namespace ModeSwitch {
                     else failures.Add("Power scheme: " + err);
                 }
 
+                // Restore the exact AC/DC sleep timeouts for every scheme this app modified.
+                if (snap.sleepBaselines != null) {
+                    foreach (KeyValuePair<string, SleepBaselineInfo> entry in snap.sleepBaselines) {
+                        Guid originalScheme;
+                        if (!Guid.TryParse(entry.Key, out originalScheme) || originalScheme == Guid.Empty || entry.Value == null) continue;
+                        string sleepError;
+                        if (NativeSystem.RestoreSleepPolicy(originalScheme,
+                                entry.Value.acSeconds, entry.Value.dcSeconds, out sleepError)) {
+                            notes.Add("Sleep timers restored (" + entry.Key + ")");
+                        } else failures.Add("Sleep timers (" + entry.Key + "): " + sleepError);
+                    }
+                }
+
                 // 2. Power mode overlay
                 Guid overlayGuid;
                 if (Guid.TryParse(snap.activeOverlayGuid, out overlayGuid)) {
