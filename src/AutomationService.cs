@@ -29,7 +29,9 @@ namespace ModeSwitch {
         private string _autoReturnProfile;
         private bool _lastPluggedIn;
         private bool _batteryLowTriggered;
-        private bool _evaluating;
+        private int _evaluating;
+        private int _pendingPowerChange;
+        private volatile bool _disposed;
         private bool _isWindowVisible = true;
         private DateTime _lastAutoSwitchAt = DateTime.MinValue;
 
@@ -147,21 +149,23 @@ namespace ModeSwitch {
         }
 
         private void TriggerPowerEventEvaluation(bool sourceChanged) {
+            if (_disposed) return;
+            if (sourceChanged) System.Threading.Interlocked.Exchange(ref _pendingPowerChange, 1);
             Task.Run(async () => {
                 await EvaluateAsync(sourceChanged, true).ConfigureAwait(false);
             });
         }
 
         public void TriggerEvaluate() {
-            if (_evaluating) return;
+            if (_disposed) return;
             Task.Run(async () => {
                 await EvaluateAsync(false, _isWindowVisible).ConfigureAwait(false);
             });
         }
 
         private async Task EvaluateAsync(bool powerSourceChanged, bool emitMetrics) {
-            if (_evaluating) return;
-            _evaluating = true;
+            if (_disposed || System.Threading.Interlocked.CompareExchange(ref _evaluating, 1, 0) != 0) return;
+            powerSourceChanged = System.Threading.Interlocked.Exchange(ref _pendingPowerChange, 0) != 0 || powerSourceChanged;
             try {
                 AppConfig cfg = ConfigStore.LoadConfig();
                 SystemMetrics metrics = NativeSystem.CollectMetrics();
@@ -255,12 +259,13 @@ namespace ModeSwitch {
                 // If previous app-rule ended and we captured a return profile, restore it cleanly.
                 if (desiredProfile == null && !string.IsNullOrEmpty(_autoReturnProfile)) {
                     string restoreTarget = _autoReturnProfile;
-                    _autoReturnProfile = null;
+                    if (restoreTarget == cfg.activeProfile) _autoReturnProfile = null;
                     if (restoreTarget != cfg.activeProfile && CanAutoSwitchNow()) {
                         _lastAutoSwitchAt = DateTime.Now;
                         ConfigStore.Log("Automation", "Auto-rule cleared; restoring previous profile: " + restoreTarget);
                         SwitchResult res = await BackendBridge.SwitchProfileAsync(restoreTarget, false, "AutoRestore").ConfigureAwait(false);
                         if (res.Success) {
+                            _autoReturnProfile = null;
                             DispatchToUi(() => {
                                 if (_onProfileAutoSwitched != null) _onProfileAutoSwitched(res.ProfileName, "Rule ended -> restored " + restoreTarget);
                             });
@@ -291,11 +296,14 @@ namespace ModeSwitch {
                         _lastAutoSwitchAt = DateTime.Now;
                         ConfigStore.Log("Automation", "Reapplying " + cfg.activeProfile + " for power source change (" + (metrics.IsPluggedIn ? "AC" : "DC") + ").");
                         SwitchResult res = await BackendBridge.SwitchProfileAsync(cfg.activeProfile, false, "PowerSourceChange").ConfigureAwait(false);
+                        if (!res.Success) System.Threading.Interlocked.Exchange(ref _pendingPowerChange, 1);
                         if (res.Success) {
                             DispatchToUi(() => {
                                 if (_onProfileAutoSwitched != null) _onProfileAutoSwitched(res.ProfileName, (metrics.IsPluggedIn ? "AC" : "DC") + " config applied");
                             });
                         }
+                    } else {
+                        System.Threading.Interlocked.Exchange(ref _pendingPowerChange, 1);
                     }
                 }
 
@@ -303,12 +311,12 @@ namespace ModeSwitch {
             } catch (Exception ex) {
                 ConfigStore.Log("Automation", "Evaluation warning: " + ex.Message);
             } finally {
-                _evaluating = false;
+                System.Threading.Interlocked.Exchange(ref _evaluating, 0);
             }
         }
 
         private bool CanAutoSwitchNow() {
-            return (DateTime.Now - _lastAutoSwitchAt).TotalSeconds >= 2.0;
+            return !_disposed && (DateTime.Now - _lastAutoSwitchAt).TotalSeconds >= 2.0;
         }
 
         private void NotifyStatus() {
@@ -320,13 +328,14 @@ namespace ModeSwitch {
 
         private void DispatchToUi(Action action) {
             try {
-                if (_uiDispatcher != null && !_uiDispatcher.IsDisposed && _uiDispatcher.IsHandleCreated) {
+                if (!_disposed && _uiDispatcher != null && !_uiDispatcher.IsDisposed && _uiDispatcher.IsHandleCreated) {
                     _uiDispatcher.BeginInvoke(action);
                 }
             } catch { }
         }
 
         public void Dispose() {
+            _disposed = true;
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             if (_pollTimer != null) {
