@@ -116,29 +116,31 @@ namespace ModeSwitch {
                 cfg.profiles = new Dictionary<string, ProfileDefinition>(StringComparer.OrdinalIgnoreCase);
             }
 
+            bool assignSleepDefaults = !cfg.sleepDefaultsMigrated;
             EnsureProfile(cfg.profiles, ProfileNames.Everyday,
                 "Balanced, familiar Windows defaults without touching dev workloads.",
                 PowerPreferenceNames.Balanced, 1, 1, "Normal", false, false,
                 PowerPreferenceNames.Balanced, 0,
-                PowerPreferenceNames.BatterySaver, 60);
+                PowerPreferenceNames.BatterySaver, 60, assignSleepDefaults);
 
             EnsureProfile(cfg.profiles, ProfileNames.Gaming,
                 "Focused gaming setup: performance power, Game Mode on, GameDVR off.",
                 PowerPreferenceNames.Performance, 1, 0, "FocusAssist", false, false,
                 PowerPreferenceNames.Performance, 120,
-                PowerPreferenceNames.Balanced, 60);
+                PowerPreferenceNames.Balanced, 60, assignSleepDefaults);
 
             EnsureProfile(cfg.profiles, ProfileNames.Development,
                 "Developer workspace with hardware/tool detection; Docker & Ollama stay manual.",
                 PowerPreferenceNames.Balanced, 1, 1, "Normal", false, false,
                 PowerPreferenceNames.Balanced, 120,
-                PowerPreferenceNames.BatterySaver, 60);
+                PowerPreferenceNames.BatterySaver, 60, assignSleepDefaults);
 
             EnsureProfile(cfg.profiles, ProfileNames.Custom,
                 "User-defined AC/DC power mode, refresh rate, and Windows behavior.",
                 PowerPreferenceNames.Custom, 1, 1, "Normal", false, false,
                 PowerPreferenceNames.Performance, 0,
-                PowerPreferenceNames.BatterySaver, 60);
+                PowerPreferenceNames.BatterySaver, 60, assignSleepDefaults);
+            cfg.sleepDefaultsMigrated = true;
         }
 
         private static void EnsureProfile(
@@ -154,7 +156,8 @@ namespace ModeSwitch {
             string acPowerMode,
             int acHz,
             string dcPowerMode,
-            int dcHz) {
+            int dcHz,
+            bool assignSleepDefaults) {
 
             ProfileDefinition def = null;
             if (!map.TryGetValue(key, out def) || def == null) {
@@ -194,15 +197,17 @@ namespace ModeSwitch {
             def.dc.powerMode = PowerPreferenceNames.Normalize(def.dc.powerMode);
             // Migration for older configs: preserve current Windows timeout unless explicitly configured.
             // Gaming: no idle sleep; Development: 30 minutes; Everyday: preserve until user sets it.
-            if (key == ProfileNames.Gaming) {
+            if (assignSleepDefaults && key == ProfileNames.Gaming) {
                 if (!def.ac.sleepAfterMinutes.HasValue) def.ac.sleepAfterMinutes = 0;
                 if (!def.dc.sleepAfterMinutes.HasValue) def.dc.sleepAfterMinutes = 0;
-            } else if (key == ProfileNames.Development) {
+            } else if (assignSleepDefaults && key == ProfileNames.Development) {
                 if (!def.ac.sleepAfterMinutes.HasValue) def.ac.sleepAfterMinutes = 30;
                 if (!def.dc.sleepAfterMinutes.HasValue) def.dc.sleepAfterMinutes = 30;
             }
             if (def.ac.sleepAfterMinutes.HasValue && (def.ac.sleepAfterMinutes < 0 || def.ac.sleepAfterMinutes > 1440)) def.ac.sleepAfterMinutes = null;
+            if (def.ac.sleepAfterSeconds != 15) def.ac.sleepAfterSeconds = 0;
             if (def.dc.sleepAfterMinutes.HasValue && (def.dc.sleepAfterMinutes < 0 || def.dc.sleepAfterMinutes > 1440)) def.dc.sleepAfterMinutes = null;
+            if (def.dc.sleepAfterSeconds != 15) def.dc.sleepAfterSeconds = 0;
             if (string.IsNullOrEmpty(def.ac.notifications)) def.ac.notifications = "Normal";
             if (string.IsNullOrEmpty(def.dc.notifications)) def.dc.notifications = "Normal";
         }
