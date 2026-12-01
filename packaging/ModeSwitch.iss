@@ -26,3 +26,33 @@ Name: "{userprograms}\ModeSwitch"; Filename: "{app}\ModeSwitch.exe"; WorkingDir:
 #endif
 [Run]
 Filename: "{app}\ModeSwitch.exe"; Description: "Launch ModeSwitch"; Flags: nowait postinstall skipifsilent
+
+#ifndef Portable
+[Code]
+function InitializeSetup(): Boolean;
+var
+  UninstallString, Uninstaller: String;
+  Choice, ExitCode: Integer;
+begin
+  Result := True;
+  if WizardSilent then Exit;
+  if not RegQueryStringValue(HKCU,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall\ModeSwitch_is1',
+    'UninstallString', UninstallString) then Exit;
+  Uninstaller := RemoveQuotes(UninstallString);
+  if not FileExists(Uninstaller) then Exit;
+  Choice := MsgBox('ModeSwitch is already installed.' + #13#10 + #13#10 +
+    'Yes: Update / Repair' + #13#10 +
+    'No: Uninstall' + #13#10 +
+    'Cancel: Exit without changes', mbConfirmation, MB_YESNOCANCEL);
+  if Choice = IDYES then Exit;
+  Result := False;
+  if Choice = IDNO then begin
+    if MsgBox('Before uninstalling, restore original Windows settings in ModeSwitch. Configuration and backups are retained.' +
+      #13#10 + #13#10 + 'Continue to the uninstaller?', mbConfirmation, MB_YESNO) = IDYES then begin
+      if not Exec(Uninstaller, '', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode) then
+        MsgBox('Could not launch the uninstaller. Use Windows Settings > Apps instead.', mbError, MB_OK);
+    end;
+  end;
+end;
+#endif
