@@ -105,9 +105,10 @@ namespace ModeSwitch {
 
         protected override void OnKeyDown(KeyEventArgs e) {
             base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) {
+            if (Enabled && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)) {
                 OnClick(EventArgs.Empty);
                 e.Handled = true;
+                e.SuppressKeyPress = true;
             }
         }
 
@@ -138,49 +139,41 @@ namespace ModeSwitch {
                 }
             }
 
-            int contentTop = Math.Max(10, (Height - 44) / 2);
-            Rectangle iconBox = new Rectangle(16, contentTop + 2, 38, 38);
-            using (GraphicsPath iconPath = GetRoundedRectangle(iconBox, 7))
-            using (SolidBrush iconBgBrush = new SolidBrush(_isActive ? Color.FromArgb(14, 62, 46) : Color.FromArgb(32, 35, 42)))
-            using (Pen iconBorderPen = new Pen(_isActive ? Theme.Accent : Color.FromArgb(52, 56, 66), 1f)) {
-                g.FillPath(iconBgBrush, iconPath);
-                g.DrawPath(iconBorderPen, iconPath);
+            float scale = g.DpiX / 96f;
+            int pad = (int)(14 * scale);
+            int iconSize = (int)(32 * scale);
+            Rectangle iconBox = new Rectangle(pad, pad, iconSize, iconSize);
+            using (GraphicsPath iconPath = GetRoundedRectangle(iconBox, Math.Max(2, (int)(7 * scale))))
+            using (SolidBrush iconBg = new SolidBrush(_isActive ? Theme.AccentBg : Theme.SurfaceAlt))
+            using (SolidBrush iconFg = new SolidBrush(_isActive ? Theme.AccentBright : Theme.TextPrimary))
+            using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
+                g.FillPath(iconBg, iconPath);
+                g.DrawString(IconSymbol ?? "", FontIcon, iconFg, iconBox, center);
             }
-
-            using (StringFormat sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            using (SolidBrush iconBrush = new SolidBrush(_isActive ? Theme.AccentBright : Theme.TextPrimary)) {
-                g.DrawString(IconSymbol ?? "", FontIcon, iconBrush, iconBox, sfCenter);
-            }
-
-            int badgeReserve = _isActive ? 90 : 18;
-            int textX = 66;
-            int textW = Math.Max(80, Width - textX - badgeReserve);
-
-            using (SolidBrush titleBrush = new SolidBrush(Theme.TextPrimary)) {
-                g.DrawString(Title ?? "", FontTitle, titleBrush, new RectangleF(textX, contentTop - 2, textW, 20));
-            }
-            using (SolidBrush subBrush = new SolidBrush(Theme.TextSecondary)) {
-                g.DrawString(Subtitle ?? "", FontSubtitle, subBrush, new RectangleF(textX, contentTop + 17, textW, 18));
-            }
-            if (!string.IsNullOrEmpty(DetailText)) {
-                using (SolidBrush detBrush = new SolidBrush(_isActive ? Theme.AccentBright : Theme.TextMuted)) {
-                    g.DrawString(DetailText, FontDetail, detBrush, new RectangleF(textX, contentTop + 34, textW, 16));
-                }
-            }
-
+            int badgeWidth = (int)(66 * scale);
+            Rectangle badgeRect = new Rectangle(Width - badgeWidth - pad, pad, badgeWidth, (int)(22 * scale));
             if (_isActive) {
-                int badgeWidth = 64;
-                int badgeHeight = 22;
-                Rectangle badgeRect = new Rectangle(Width - badgeWidth - 16, (Height - badgeHeight) / 2, badgeWidth, badgeHeight);
-                using (GraphicsPath badgePath = GetRoundedRectangle(badgeRect, 11))
+                using (GraphicsPath badgePath = GetRoundedRectangle(badgeRect, Math.Max(2, (int)(10 * scale))))
                 using (SolidBrush badgeBg = new SolidBrush(ColorBadgeBg))
-                using (Pen badgePen = new Pen(Theme.Accent, 1f))
-                using (StringFormat sfBadge = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                using (SolidBrush badgeTextBrush = new SolidBrush(Theme.AccentBright)) {
+                using (SolidBrush badgeFg = new SolidBrush(Theme.AccentBright))
+                using (StringFormat center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
                     g.FillPath(badgeBg, badgePath);
-                    g.DrawPath(badgePen, badgePath);
-                    g.DrawString("Active", FontBadge, badgeTextBrush, badgeRect, sfBadge);
+                    g.DrawString("ACTIVE", FontBadge, badgeFg, badgeRect, center);
                 }
+            }
+            int top = pad + iconSize + (int)(5 * scale);
+            int width = Math.Max(1, Width - 2 * pad);
+            using (StringFormat single = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+            using (SolidBrush title = new SolidBrush(Enabled ? Theme.TextPrimary : Theme.TextMuted))
+            using (SolidBrush secondary = new SolidBrush(Theme.TextSecondary))
+            using (SolidBrush detail = new SolidBrush(_isActive ? Theme.AccentBright : Theme.TextSecondary)) {
+                g.DrawString(Title ?? "", FontTitle, title, new RectangleF(pad, top, width, 21 * scale), single);
+                g.DrawString(Subtitle ?? "", FontSubtitle, secondary, new RectangleF(pad, top + 21 * scale, width, 18 * scale), single);
+                g.DrawString(DetailText ?? "", FontDetail, detail, new RectangleF(pad, top + 40 * scale, width, Math.Max(1, Height - top - 40 * scale - 4 * scale)));
+            }
+            if (_isFocused) {
+                Rectangle focus = Rectangle.Inflate(rect, -5, -5);
+                if (focus.Width > 0 && focus.Height > 0) ControlPaint.DrawFocusRectangle(g, focus);
             }
         }
 
