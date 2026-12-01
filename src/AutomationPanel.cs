@@ -173,7 +173,21 @@ namespace ModeSwitch {
             lvRules.Columns.Add("Process", 150);
             lvRules.Columns.Add("Target Profile", 120);
             lvRules.Columns.Add("Restore Exit", 95);
+            // Fill the entire native header with real owner-drawn columns.
+            Action fitRuleColumns = () => {
+                int width = Math.Max(0, lvRules.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
+                int[] weights = { 12, 22, 25, 23, 18 };
+                int used = 0;
+                for (int i = 0; i < 4; i++) {
+                    lvRules.Columns[i].Width = width * weights[i] / 100;
+                    used += lvRules.Columns[i].Width;
+                }
+                lvRules.Columns[4].Width = Math.Max(0, lvRules.ClientSize.Width - used);
+            };
+            lvRules.Resize += (sender, e) => fitRuleColumns();
+            lvRules.HandleCreated += (sender, e) => fitRuleColumns();
             rulesCard.Controls.Add(lvRules);
+            fitRuleColumns();
 
             Label lblProc = Theme.CreateMutedLabel("Process (without .exe):");
             lblProc.Location = new Point(14, 168);
