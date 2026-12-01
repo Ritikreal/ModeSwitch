@@ -60,6 +60,7 @@ namespace ModeSwitch {
             Size = new Size(940, 720);
             MinimumSize = new Size(760, 560);
             StartPosition = FormStartPosition.CenterScreen;
+            AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Theme.Canvas;
             ForeColor = Theme.TextPrimary;
@@ -79,8 +80,8 @@ namespace ModeSwitch {
                 Padding = new Padding(20, 16, 20, 14)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 74f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 96f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));
             Controls.Add(root);
@@ -89,7 +90,7 @@ namespace ModeSwitch {
             Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
             Label eyebrow = new Label { Text = "MODESWITCH  /  GRAPHITE PRO", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
             Label title = new Label { Text = "System control", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
-            lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 48), Size = new Size(440, 20) };
+            lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 62), Size = new Size(440, 20) };
 
             btnRestorePrev = Theme.CreateButton("Restore previous", false);
             btnRestorePrev.Size = new Size(130, 30);
@@ -156,7 +157,7 @@ namespace ModeSwitch {
         private Button CreateNavButton(string text) {
             Button b = Theme.CreateButton(text, false);
             b.Width = 108;
-            b.Height = 30;
+            b.Height = 36;
             b.Margin = new Padding(0, 0, 8, 0);
             return b;
         }
@@ -198,12 +199,12 @@ namespace ModeSwitch {
             // Independent Power Mode Quick Bar
             Panel powerBox = Theme.CreateCardPanel();
             powerBox.Dock = DockStyle.Top;
-            powerBox.Height = 74;
+            powerBox.Height = 90;
             powerBox.Margin = new Padding(0, 6, 0, 6);
             Label lblPow = new Label { Text = "INDEPENDENT POWER PREFERENCE", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(14, 10), AutoSize = true };
             powerBox.Controls.Add(lblPow);
 
-            FlowLayoutPanel powFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 34), BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            FlowLayoutPanel powFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 44), BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             btnPowEfficiency = CreateQuickChip("Battery Saver", () => SwitchPowerPreferenceAsync(PowerPreferenceNames.BatterySaver));
             btnPowBalanced = CreateQuickChip("Balanced", () => SwitchPowerPreferenceAsync(PowerPreferenceNames.Balanced));
             btnPowPerf = CreateQuickChip("Performance", () => SwitchPowerPreferenceAsync(PowerPreferenceNames.Performance));
@@ -215,12 +216,12 @@ namespace ModeSwitch {
             // Display Refresh Rate Quick Bar
             Panel hzBox = Theme.CreateCardPanel();
             hzBox.Dock = DockStyle.Top;
-            hzBox.Height = 72;
+            hzBox.Height = 90;
             hzBox.Margin = new Padding(0, 2, 0, 8);
             Label lblHz = new Label { Text = "DISPLAY REFRESH RATE", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(14, 10), AutoSize = true };
             hzBox.Controls.Add(lblHz);
 
-            hzFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 34), BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            hzFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 44), BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             hzBox.Controls.Add(hzFlow);
             layout.Controls.Add(hzBox);
 
@@ -235,7 +236,7 @@ namespace ModeSwitch {
                 Subtitle = subtitle,
                 IconSymbol = key == "Everyday" ? "EV" : (key == "Gaming" ? "GM" : (key == "Development" ? "DV" : "CS")),
                 Dock = DockStyle.Top,
-                Height = 156,
+                Height = 174,
                 Margin = new Padding(0, 0, 8, 10),
                 AccessibleName = title,
                 AccessibleDescription = subtitle,
