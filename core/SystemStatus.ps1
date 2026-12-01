@@ -1,66 +1,101 @@
 # ModeSwitch System Status Inspector
+# Uses Win32/.NET APIs with safe fallbacks so restricted environments never crash.
 $ErrorActionPreference = 'SilentlyContinue'
 
 $script:ModeSwitchStatusRoot = Split-Path -Parent $PSScriptRoot
 $script:ModeSwitchStatusConfig = Join-Path $script:ModeSwitchStatusRoot 'config.json'
 
-function Get-ModeSwitchSystemStatus {
-    $status = [PSCustomObject]@{
-        Timestamp = (Get-Date).ToString('o')
-        ActiveProfile = 'Unknown'
-        PowerScheme = 'Unknown'
-        GameMode = $false
-        GameDVR = $null
-        OllamaRunning = $false
-        DockerRunning = $false
-        COM3Available = $false
-        RAM_Usage_MB = 0
-        RAM_Total_MB = 0
-        RAM_Percent = 0
-    }
+. (Join-Path $PSScriptRoot 'HardwareCapabilities.ps1')
 
+function Get-SafeServiceStatusText {
+    param([string]$Name)
+    try {
+        $svc = Get-Service -Name $Name -ErrorAction Stop
+        return [string]$svc.Status
+    } catch {
+        return 'Unavailable'
+    }
+}
+
+function Get-ModeSwitchSystemStatus {
+    $caps = Get-ModeSwitchCapabilities
+    $mem = [ModeSwitchNativePS]::GetMemoryMb()
+    $ramUsed = $mem[0]
+    $ramTotal = $mem[1]
+    $ramPct = if ($ramTotal -gt 0) { [math]::Round(($ramUsed / $ramTotal) * 100, 1) } else { 0 }
+
+    $activeProfile = 'Unknown'
     try {
         if (Test-Path -LiteralPath $script:ModeSwitchStatusConfig) {
             $cfg = Get-Content -LiteralPath $script:ModeSwitchStatusConfig -Raw | ConvertFrom-Json
-            if ($cfg.activeProfile) { $status.ActiveProfile = [string]$cfg.activeProfile }
+            if ($cfg.activeProfile) { $statusProfile = [string]$cfg.activeProfile; $activeProfile = $statusProfile }
         }
     } catch { }
 
+    $overlayGuid = [ModeSwitchNativePS]::GetActiveOverlayGuid()
+    $overlayLabel = switch ($overlayGuid) {
+        ([ModeSwitchNativePS]::OverlayEfficiency.ToString())  { 'BatterySaver'; break }
+        ([ModeSwitchNativePS]::OverlayPerformance.ToString()) { 'Performance'; break }
+        ([ModeSwitchNativePS]::OverlayBalanced.ToString())    { 'Balanced'; break }
+        default { if ($overlayGuid) { $overlayGuid } else { 'Unknown' } }
+    }
+
+    $gameDvr = $null
     try {
-        $scheme = (& powercfg.exe /getactivescheme 2>$null | Out-String).Trim()
-        if ($scheme) { $status.PowerScheme = $scheme }
+        $gdvr = (Get-ItemProperty 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -ErrorAction Stop).GameDVR_Enabled
+        if ($null -ne $gdvr) { $gameDvr = ($gdvr -eq 1) }
     } catch { }
 
+    $gameMode = $null
     try {
-        $os = Get-CimInstance Win32_OperatingSystem
-        $totalMB = [math]::Round($os.TotalVisibleMemorySize / 1024, 0)
-        $freeMB = [math]::Round($os.FreePhysicalMemory / 1024, 0)
-        $usedMB = [math]::Max(0, $totalMB - $freeMB)
-        $status.RAM_Total_MB = $totalMB
-        $status.RAM_Usage_MB = $usedMB
-        if ($totalMB -gt 0) { $status.RAM_Percent = [math]::Round(($usedMB / $totalMB) * 100, 1) }
+        $gm = (Get-ItemProperty 'HKCU:\Software\Microsoft\GameBar' -Name 'AllowAutoGameMode' -ErrorAction Stop).AllowAutoGameMode
+        if ($null -ne $gm) { $gameMode = ($gm -ne 0) }
     } catch { }
 
+    $notifSound = $null
     try {
-        $gdvr = (Get-ItemProperty 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -ErrorAction SilentlyContinue).GameDVR_Enabled
-        if ($null -ne $gdvr) { $status.GameDVR = ($gdvr -eq 1) }
+        $ns = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings' -Name 'NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND' -ErrorAction Stop).NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND
+        if ($null -ne $ns) { $notifSound = ($ns -ne 0) }
     } catch { }
 
-    try {
-        $gm = (Get-ItemProperty 'HKCU:\Software\Microsoft\GameBar' -Name 'AllowAutoGameMode' -ErrorAction SilentlyContinue).AllowAutoGameMode
-        $status.GameMode = ($gm -ne 0)
-    } catch { }
+    $ollamaRunning = [bool](Get-Process -Name 'ollama','ollama app' -ErrorAction SilentlyContinue)
+    $dockerRunning = [bool](Get-Process -Name 'Docker Desktop','dockerd','com.docker.backend' -ErrorAction SilentlyContinue)
 
-    $status.OllamaRunning = [bool](Get-Process -Name 'ollama' -ErrorAction SilentlyContinue)
-    $dockerProcs = Get-Process -Name 'Docker Desktop','dockerd','com.docker.backend' -ErrorAction SilentlyContinue
-    $status.DockerRunning = [bool]$dockerProcs
+    $comPorts = @($caps.ActiveComPorts)
+    if ($comPorts.Count -eq 0) {
+        try {
+            $pnpPorts = @(Get-PnpDevice -Class 'Ports' -ErrorAction Stop | Where-Object { $_.Status -eq 'OK' } | Select-Object -ExpandProperty FriendlyName)
+            if ($pnpPorts.Count -gt 0) { $comPorts = $pnpPorts }
+        } catch { }
+    }
 
-    try {
-        $comDevice = Get-PnpDevice -Class 'Ports' -ErrorAction SilentlyContinue |
-            Where-Object { $_.FriendlyName -match '\(COM3\)' -and $_.Status -eq 'OK' } |
-            Select-Object -First 1
-        $status.COM3Available = ($null -ne $comDevice)
-    } catch { }
-
-    return $status
+    return [PSCustomObject]@{
+        Timestamp         = (Get-Date).ToString('o')
+        ActiveProfile     = $activeProfile
+        PowerSource       = [ModeSwitchNativePS]::GetPowerSource()
+        BatteryPercent    = [ModeSwitchNativePS]::GetBatteryPercent()
+        PowerSchemeGuid   = [ModeSwitchNativePS]::GetActiveSchemeGuid()
+        PowerMode         = $overlayLabel
+        DisplayMode       = "$($caps.DisplayWidth)x$($caps.DisplayHeight)"
+        RefreshRateHz     = $caps.CurrentRefreshRateHz
+        SupportedRatesHz  = $caps.SupportedRefreshRates
+        GameMode          = $gameMode
+        GameDVR           = $gameDvr
+        NotificationSound = $notifSound
+        OllamaInstalled   = ($caps.InstalledDevTools -contains 'Ollama')
+        OllamaRunning     = $ollamaRunning
+        DockerInstalled   = ($caps.InstalledDevTools -contains 'Docker')
+        DockerRunning     = $dockerRunning
+        InstalledDevTools = $caps.InstalledDevTools
+        ActiveComPorts    = $comPorts
+        COM3Available     = [bool]($comPorts | Where-Object { $_ -match 'COM3' })
+        RAM_Usage_MB      = $ramUsed
+        RAM_Total_MB      = $ramTotal
+        RAM_Percent       = $ramPct
+        IsAtlasOS         = $caps.IsAtlasOS
+        DefenderStatus    = (Get-SafeServiceStatusText 'WinDefend')
+        FirewallStatus    = (Get-SafeServiceStatusText 'mpssvc')
+        UpdateStatus      = (Get-SafeServiceStatusText 'wuauserv')
+        AmdPmfStatus      = (Get-SafeServiceStatusText 'amdpmfservice')
+    }
 }

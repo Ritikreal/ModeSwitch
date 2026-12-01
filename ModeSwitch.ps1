@@ -1,8 +1,6 @@
-# ModeSwitch - Clean Minimal Windows Desktop Utility
-# UI: Dark Graphite / AMOLED Theme with subtle emerald accents
-# Stack: Native PowerShell + WPF (System.Windows.Window) + Windows Forms (System.Windows.Forms.NotifyIcon)
-
-$ErrorActionPreference = 'SilentlyContinue'
+# Legacy WPF PowerShell launcher (ModeSwitch.exe is the primary async WinForms app).
+# Preserved safely with non-destructive defaults.
+$ErrorActionPreference = 'Stop'
 
 # 1. Single Instance Mutex Protection
 $mutexName = "Global\ModeSwitch_AtlasOS_ProfileManager_SingleInstanceMutex"
@@ -10,7 +8,7 @@ $createdNew = $false
 $mutex = New-Object System.Threading.Mutex($true, $mutexName, [ref]$createdNew)
 
 if (-not $createdNew) {
-    # If already running, notify and exit
+    Add-Type -AssemblyName System.Windows.Forms
     [System.Windows.Forms.MessageBox]::Show(
         "ModeSwitch is already running in your system tray.",
         "ModeSwitch",
@@ -25,7 +23,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$scriptDir = $PSScriptRoot
 $coreDir = Join-Path $scriptDir "core"
 $assetsDir = Join-Path $scriptDir "assets"
 $uiDir = Join-Path $scriptDir "ui"
@@ -81,9 +79,11 @@ $icons = @{
     "Gaming"      = New-Object System.Drawing.Icon (Join-Path $assetsDir "gaming.ico")
     "Development" = New-Object System.Drawing.Icon (Join-Path $assetsDir "development.ico")
 }
+$customIconPath = Join-Path $assetsDir "custom.ico"
+if (Test-Path $customIconPath) { $icons["Custom"] = New-Object System.Drawing.Icon $customIconPath }
 
 $currentProfile = Get-CurrentProfile
-$notifyIcon.Icon = $icons[$currentProfile]
+$notifyIcon.Icon = if ($icons.ContainsKey($currentProfile)) { $icons[$currentProfile] } else { $icons["Everyday"] }
 $notifyIcon.Text = "ModeSwitch - $currentProfile"
 $notifyIcon.Visible = $true
 
@@ -93,7 +93,7 @@ $mOpen = New-Object System.Windows.Forms.ToolStripMenuItem("Open ModeSwitch")
 $mEveryday = New-Object System.Windows.Forms.ToolStripMenuItem("Everyday Mode")
 $mGaming = New-Object System.Windows.Forms.ToolStripMenuItem("Gaming Mode")
 $mDev = New-Object System.Windows.Forms.ToolStripMenuItem("Development Mode")
-$mReset = New-Object System.Windows.Forms.ToolStripMenuItem("Reset to Defaults")
+$mReset = New-Object System.Windows.Forms.ToolStripMenuItem("Restore Baseline")
 $mExit = New-Object System.Windows.Forms.ToolStripMenuItem("Exit")
 
 $contextMenu.Items.Add($mOpen) | Out-Null
@@ -124,7 +124,7 @@ function Update-UIState {
     $badgeDev.Visibility      = if ($cur -eq "Development") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
 
     # Update Tray Icon
-    $notifyIcon.Icon = $icons[$cur]
+    $notifyIcon.Icon = if ($icons.ContainsKey($cur)) { $icons[$cur] } else { $icons["Everyday"] }
     $notifyIcon.Text = "ModeSwitch - $cur"
     $mEveryday.Checked = ($cur -eq "Everyday")
     $mGaming.Checked = ($cur -eq "Gaming")
@@ -227,7 +227,7 @@ $mDev.Add_Click({
 })
 
 $mReset.Add_Click({
-    Reset-ToDefaults
+    Restore-BaselineSettings
     Update-UIState
 })
 
@@ -256,12 +256,11 @@ $btnToggleOllama.Add_Click({
 
 # Settings Dialog
 $btnSettings.Add_Click({
-    $status = Get-ModeSwitchSystemStatus
     $cur = Get-CurrentProfile
-    $msg = "ModeSwitch Configuration`n`nActive Profile: $cur`nWSL2 Memory Cap: 8 GB (8 vCPUs)`n`nClick 'Yes' to reset all settings to Windows defaults, or 'No' to close."
+    $msg = "ModeSwitch Configuration`n`nActive Profile: $cur`nUse ModeSwitch.exe for full async dashboard, AC/DC profiles, refresh rate, and automation settings.`n`nClick 'Yes' to restore captured baseline Windows settings, or 'No' to close."
     $res = [System.Windows.Forms.MessageBox]::Show($msg, "ModeSwitch Settings", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
     if ($res -eq [System.Windows.Forms.DialogResult]::Yes) {
-        Reset-ToDefaults
+        Restore-BaselineSettings
         Update-UIState
     }
 })

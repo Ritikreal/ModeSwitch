@@ -1,39 +1,58 @@
-$WshShell = New-Object -ComObject WScript.Shell
-$desktopPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Desktop)
+$ErrorActionPreference = 'Stop'
 
-# 1. Main ModeSwitch Executable Shortcut
-$shortcut = $WshShell.CreateShortcut((Join-Path $desktopPath "ModeSwitch.lnk"))
-$shortcut.TargetPath = "C:\Users\ritik\Tools\ModeSwitch\ModeSwitch.exe"
-$shortcut.WorkingDirectory = "C:\Users\ritik\Tools\ModeSwitch"
-$shortcut.IconLocation = "C:\Users\ritik\Tools\ModeSwitch\assets\everyday.ico, 0"
-$shortcut.Description = "ModeSwitch - AtlasOS Profile Manager"
-$shortcut.Save()
+$rootDir = $PSScriptRoot
+$exePath = Join-Path $rootDir 'ModeSwitch.exe'
+$enginePath = Join-Path $rootDir 'core\ProfileEngine.ps1'
+$assetsDir = Join-Path $rootDir 'assets'
 
-# 2. Direct Quick Switch: Gaming Mode Shortcut
-$gamingShortcut = $WshShell.CreateShortcut((Join-Path $desktopPath "Switch to Gaming Mode.lnk"))
-$gamingShortcut.TargetPath = "powershell.exe"
-$gamingShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `". 'C:\Users\ritik\Tools\ModeSwitch\core\ProfileEngine.ps1'; Apply-Profile -ProfileName 'Gaming' -Quiet`""
-$gamingShortcut.WorkingDirectory = "C:\Users\ritik\Tools\ModeSwitch"
-$gamingShortcut.IconLocation = "C:\Users\ritik\Tools\ModeSwitch\assets\gaming.ico, 0"
-$gamingShortcut.Description = "Quick switch to Gaming Profile"
-$gamingShortcut.Save()
+$desktopPath = [Environment]::GetFolderPath([Environment+SpecialFolder]::Desktop)
+if ([string]::IsNullOrWhiteSpace($desktopPath)) {
+    $desktopPath = Join-Path $env:USERPROFILE 'Desktop'
+}
+if (-not (Test-Path -LiteralPath $desktopPath)) {
+    throw "Desktop folder not found: $desktopPath"
+}
 
-# 3. Direct Quick Switch: Development Mode Shortcut
-$devShortcut = $WshShell.CreateShortcut((Join-Path $desktopPath "Switch to Development Mode.lnk"))
-$devShortcut.TargetPath = "powershell.exe"
-$devShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `". 'C:\Users\ritik\Tools\ModeSwitch\core\ProfileEngine.ps1'; Apply-Profile -ProfileName 'Development' -Quiet`""
-$devShortcut.WorkingDirectory = "C:\Users\ritik\Tools\ModeSwitch"
-$devShortcut.IconLocation = "C:\Users\ritik\Tools\ModeSwitch\assets\development.ico, 0"
-$devShortcut.Description = "Quick switch to Development Profile"
-$devShortcut.Save()
+$wsh = New-Object -ComObject WScript.Shell
 
-# 4. Direct Quick Switch: Everyday Mode Shortcut
-$everydayShortcut = $WshShell.CreateShortcut((Join-Path $desktopPath "Switch to Everyday Mode.lnk"))
-$everydayShortcut.TargetPath = "powershell.exe"
-$everydayShortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `". 'C:\Users\ritik\Tools\ModeSwitch\core\ProfileEngine.ps1'; Apply-Profile -ProfileName 'Everyday' -Quiet`""
-$everydayShortcut.WorkingDirectory = "C:\Users\ritik\Tools\ModeSwitch"
-$everydayShortcut.IconLocation = "C:\Users\ritik\Tools\ModeSwitch\assets\everyday.ico, 0"
-$everydayShortcut.Description = "Quick switch to Everyday Profile"
-$everydayShortcut.Save()
+function Set-ModeShortcut {
+    param(
+        [string]$ShortcutName,
+        [string]$TargetPath,
+        [string]$Arguments,
+        [string]$IconPath,
+        [string]$Description
+    )
+    $lnk = $wsh.CreateShortcut((Join-Path $desktopPath $ShortcutName))
+    $lnk.TargetPath = $TargetPath
+    $lnk.Arguments = $Arguments
+    $lnk.WorkingDirectory = $rootDir
+    if (Test-Path -LiteralPath $IconPath) {
+        $lnk.IconLocation = "$IconPath, 0"
+    }
+    $lnk.Description = $Description
+    $lnk.Save()
+}
 
-Write-Host "Created Desktop shortcuts successfully."
+Set-ModeShortcut -ShortcutName 'ModeSwitch.lnk' `
+    -TargetPath $exePath `
+    -Arguments '' `
+    -IconPath (Join-Path $assetsDir 'everyday.ico') `
+    -Description 'ModeSwitch - Windows Profile and Power Manager'
+
+foreach ($entry in @(
+    @{ Name = 'Everyday'; Icon = 'everyday.ico' },
+    @{ Name = 'Gaming'; Icon = 'gaming.ico' },
+    @{ Name = 'Development'; Icon = 'development.ico' },
+    @{ Name = 'Custom'; Icon = 'custom.ico' }
+)) {
+    $cmd = "& { . '$($enginePath.Replace("'", "''"))'; Apply-Profile -ProfileName '$($entry.Name)' -Quiet | Out-Null }"
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+    Set-ModeShortcut -ShortcutName "Switch to $($entry.Name) Mode.lnk" `
+        -TargetPath 'powershell.exe' `
+        -Arguments "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $encoded" `
+        -IconPath (Join-Path $assetsDir $entry.Icon) `
+        -Description "Quick switch to $($entry.Name) Profile"
+}
+
+Write-Host "Updated Desktop shortcuts in $desktopPath -> $rootDir"

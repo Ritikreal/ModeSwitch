@@ -1,81 +1,61 @@
 # ModeSwitch
 
-A lightweight Windows desktop utility for switching between Everyday, Gaming and Development profiles.
+A lightweight native Windows desktop utility for managing **Everyday**, **Gaming**, **Development**, and **Custom** profiles, independent Windows 11 Power Mode overlays, supported display refresh rates, AC/DC configurations, and rule-based automation without bloating background CPU or touching core OS security.
 
-## Current status
+## Highlights
 
-The project is being repaired and redesigned. The current repair branch improves the WinForms layout, fixes PowerShell command invocation, makes profile failures visible, removes machine-specific project paths, and avoids destructive "restore defaults" guesses.
+- **Profiles:** `Everyday` (default), `Gaming`, `Development`, and `Custom` — each with independent **Plugged-In (AC)** and **On Battery (DC)** sub-configurations.
+- **Reliable Power Management:** Uses `powrprof.dll` Windows 11 Power Mode Overlays (`Battery Saver` / Efficiency, `Balanced`, `Performance`, plus `Custom`) and `powercfg` scheme probing on Modern Standby (S0) hardware, with fallback to classic power plans on ACPI systems.
+- **Supported Display Refresh Switching:** Enumerates valid modes for the active resolution via Win32 `EnumDisplaySettingsEx` and applies/verifies supported refresh rates via `ChangeDisplaySettingsEx`.
+- **Automation & Overrides:** Reacts to `SystemEvents.PowerModeChanged` (AC/DC plug/unplug), low-battery thresholds (with hysteresis), and running process rules, while honoring manual user overrides and restoring the previous profile when triggered apps exit.
+- **Zero-Polling System Dashboard:** Reads CPU %, RAM usage, battery/AC status, power overlay, display Hz, active COM ports, and installed dev tools directly via Win32/.NET APIs without spawning `powershell.exe`.
+- **Safe Backups & Restoration:** Automatically captures `backups/original_baseline.json` before changes, creates timestamped `backups/config_*.json` snapshots, and restores only captured values ModeSwitch owns.
 
-**Do not treat a successful build as proof that system changes were applied.** Verify profile transitions on the target PC and inspect `logs/modeswitch.log`.
+## Safety Guarantees
+
+- **Everyday** is the default profile.
+- **Docker and Ollama** remain off unless explicitly started by the user; ModeSwitch never auto-starts or force-kills them.
+- **Protected Windows components** — Windows Defender (`WinDefend`), Firewall (`mpssvc`), Windows Update (`wuauserv`), BitLocker, and AMD PMF/CPPC/drivers — are never disabled or altered.
+- No hardcoded user paths; all paths resolve relative to the repository/executable directory (`%USERPROFILE%\Documents\Projects\ModeSwitch`).
 
 ## Architecture
 
-- **UI:** C# WinForms, .NET Framework 4.x.
-- **Backend:** Windows PowerShell profile engine in `core/`.
-- **Profiles:** Individual scripts in `profiles/`.
-- **Configuration:** `config.json` stores the last successfully selected profile.
-- **Runtime logs:** `logs/modeswitch.log` (created on demand).
-
-The app invokes Windows PowerShell with an encoded command, avoiding fragile nested command-line quoting. The UI only marks a profile active after the backend returns success and the configuration confirms the selected profile.
-
-## Profiles
-
-- **Everyday:** Activates the Windows Balanced power plan and restores notification sounds. It deliberately leaves WSL, GameDVR, security, services, drivers and background workloads unchanged.
-- **Gaming:** Uses the Balanced base power plan, enables Windows Game Mode, disables GameDVR capture, and mutes notification sounds. Optional Discord/Spotify closing is only requested when explicitly enabled.
-- **Development:** Uses the Balanced base power plan and checks whether a healthy COM3 serial device is connected. Docker and Ollama are not automatically started or stopped.
-
-Profiles do not disable Defender, Firewall, Windows Update, AMD power/thermal services, networking, audio, Bluetooth or other essential Windows components.
+- **UI & Native System Layer (`src/`):** C# WinForms (.NET Framework 4.x, `asInvoker`, Per-Monitor V2 DPI via `app.manifest`):
+  - `Program.cs`, `MainForm.cs`, `ProfileCard.cs`, `Theme.cs`
+  - `DashboardPanel.cs`, `AutomationPanel.cs`, `SettingsPanel.cs`
+  - `Models.cs`, `NativeSystem.cs`, `ConfigStore.cs`, `BackendBridge.cs`, `AutomationService.cs`
+- **PowerShell Backend (`core/`, `profiles/`):**
+  - `core/HardwareCapabilities.ps1`, `core/SystemStatus.ps1`, `core/ProfileEngine.ps1`
+  - `profiles/everyday.ps1`, `profiles/gaming.ps1`, `profiles/development.ps1`, `profiles/custom.ps1`
+- **Configuration & Runtime Artifacts:**
+  - `config.json` (profiles, AC/DC settings, custom preferences, automation, app rules)
+  - `state_history.json` (captured baseline metadata + bounded profile history)
+  - `backups/` and `logs/` (created automatically, gitignored)
 
 ## Build on Windows
 
-Open Command Prompt in the repository root. The legacy .NET Framework C# compiler can build the WinForms executable:
+From the repository root (`%USERPROFILE%\Documents\Projects\ModeSwitch`):
 
 ```cmd
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /out:ModeSwitch.exe /reference:System.Windows.Forms.dll,System.Drawing.dll,System.dll,System.Core.dll src\BackendBridge.cs src\ProfileCard.cs src\SettingsForm.cs src\MainForm.cs src\Program.cs
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /warn:4 /target:winexe /win32manifest:app.manifest /out:ModeSwitch.exe /reference:System.Windows.Forms.dll,System.Drawing.dll,System.dll,System.Core.dll,System.ServiceProcess.dll,System.Web.Extensions.dll src\Models.cs src\NativeSystem.cs src\ConfigStore.cs src\BackendBridge.cs src\AutomationService.cs src\Theme.cs src\ProfileCard.cs src\DashboardPanel.cs src\AutomationPanel.cs src\SettingsPanel.cs src\MainForm.cs src\Program.cs
 ```
 
-If that compiler is unavailable, install the .NET Framework 4.x Developer Pack or use a supported Visual Studio Build Tools installation. The application is not currently a self-contained .NET deployment.
+## Verification
 
-## Run-time folder layout
+Run the portable PowerShell verification suite (captures current settings and restores them afterward):
 
-Keep these paths beside `ModeSwitch.exe`:
-
-```text
-ModeSwitch.exe
-config.json
-assets/
-  everyday.ico
-  gaming.ico
-  development.ico
-core/
-  ProfileEngine.ps1
-  SystemStatus.ps1
-profiles/
-  everyday.ps1
-  gaming.ps1
-  development.ps1
-logs/                 (created automatically)
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test_modeswitch.ps1
 ```
 
-## Verification checklist
+To update Desktop shortcuts for the current repository location:
 
-1. Launch the executable from the repository/deployment folder.
-2. Confirm all three profile cards render at normal and narrow window sizes.
-3. Switch to each profile and verify the status changes only after success.
-4. Confirm a deliberately missing/invalid profile script produces a failure, not a false active state.
-5. Inspect `logs/modeswitch.log` after each transition.
-6. Confirm Docker/Ollama are not started or terminated by profile changes.
-7. Confirm Windows Defender, Firewall, Windows Update, AMD PMF/CPPC, audio and networking remain untouched.
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\create_shortcuts.ps1
+```
 
-## Safety and limitations
+## Documentation
 
-- No BitLocker or Device Encryption changes.
-- No disabling Windows security, essential services or drivers.
-- No deletion of user files, WSL distributions, Docker data, Ollama models or containers.
-- No force-killing active Docker or Ollama workloads.
-- The former "Restore Windows Defaults" action was removed because no reliable pre-change snapshot exists. Guessing registry defaults or blanking a user's `.wslconfig` is not a safe rollback strategy.
-- A true rollback feature requires capturing each original value before the first change and restoring only values ModeSwitch itself changed.
-
-## Development
-
-See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for changes and verification status.
+- [MASTER_TODO.md](MASTER_TODO.md) — 100-task development checklist with status.
+- [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) — Chronological engineering log and test evidence.
+- [HANDOFF.md](HANDOFF.md) — Review summary, build instructions, and remaining interactive desktop checks.

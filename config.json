@@ -1,7 +1,10 @@
 {
-    "activeProfile":  "Development",
-    "previousProfile":  "Everyday",
+    "activeProfile":  "Everyday",
+    "previousProfile":  "Gaming",
+    "activePowerPreference":  "Balanced",
     "autostartWithWindows":  false,
+    "startMinimized":  false,
+    "minimizeToTray":  true,
     "wslMemoryLimit":  "8GB",
     "wslProcessors":  8,
     "gamingCloseApprovedApps":  [
@@ -10,33 +13,119 @@
                                     "Free Download Manager"
                                 ],
     "promptBeforeClosingGamingApps":  true,
+    "customPowerPreference":  {
+                                  "acPowerMode":  "Performance",
+                                  "dcPowerMode":  "BatterySaver",
+                                  "acRefreshRateHz":  0,
+                                  "dcRefreshRateHz":  0
+                              },
+    "automation":  {
+                       "enabled":  true,
+                       "reapplyOnPowerSourceChange":  true,
+                       "switchOnChargerChange":  false,
+                       "acProfile":  "Everyday",
+                       "dcProfile":  "Everyday",
+                       "batteryLowEnabled":  true,
+                       "batteryLowThreshold":  20,
+                       "batteryLowProfile":  "Everyday",
+                       "restorePreviousOnAppExit":  true,
+                       "pauseOnManualOverride":  true
+                   },
+    "appRules":  [
+
+                 ],
     "profiles":  {
                      "Everyday":  {
+                                      "description":  "Balanced, familiar Windows defaults without touching dev workloads.",
                                       "powerOverlay":  "Balanced",
                                       "gameMode":  1,
-                                      "gameDVR":  0,
+                                      "gameDVR":  1,
                                       "notifications":  "Normal",
-                                      "wslConfig":  "default",
                                       "allowOllama":  false,
-                                      "allowDocker":  false
+                                      "allowDocker":  false,
+                                      "ac":  {
+                                                 "powerMode":  "Balanced",
+                                                 "refreshRateHz":  0,
+                                                 "gameMode":  1,
+                                                 "gameDVR":  1,
+                                                 "notifications":  "Normal"
+                                             },
+                                      "dc":  {
+                                                 "powerMode":  "BatterySaver",
+                                                 "refreshRateHz":  60,
+                                                 "gameMode":  1,
+                                                 "gameDVR":  1,
+                                                 "notifications":  "Normal"
+                                             }
                                   },
                      "Gaming":  {
-                                    "powerOverlay":  "BestPerformance",
+                                    "description":  "Focused gaming setup: performance power, Game Mode on, GameDVR off.",
+                                    "powerOverlay":  "Performance",
                                     "gameMode":  1,
                                     "gameDVR":  0,
                                     "notifications":  "FocusAssist",
-                                    "wslConfig":  "constrained",
                                     "allowOllama":  false,
-                                    "allowDocker":  false
+                                    "allowDocker":  false,
+                                    "ac":  {
+                                               "powerMode":  "Performance",
+                                               "refreshRateHz":  120,
+                                               "gameMode":  1,
+                                               "gameDVR":  0,
+                                               "notifications":  "FocusAssist"
+                                           },
+                                    "dc":  {
+                                               "powerMode":  "Balanced",
+                                               "refreshRateHz":  60,
+                                               "gameMode":  1,
+                                               "gameDVR":  0,
+                                               "notifications":  "FocusAssist"
+                                           }
                                 },
                      "Development":  {
+                                         "description":  "Developer workspace with hardware/tool detection; Docker \u0026 Ollama stay manual.",
                                          "powerOverlay":  "Balanced",
                                          "gameMode":  1,
-                                         "gameDVR":  0,
+                                         "gameDVR":  1,
                                          "notifications":  "Normal",
-                                         "wslConfig":  "dev8GB",
-                                         "allowOllama":  true,
-                                         "allowDocker":  true
-                                     }
+                                         "allowOllama":  false,
+                                         "allowDocker":  false,
+                                         "ac":  {
+                                                    "powerMode":  "Balanced",
+                                                    "refreshRateHz":  120,
+                                                    "gameMode":  1,
+                                                    "gameDVR":  1,
+                                                    "notifications":  "Normal"
+                                                },
+                                         "dc":  {
+                                                    "powerMode":  "BatterySaver",
+                                                    "refreshRateHz":  60,
+                                                    "gameMode":  1,
+                                                    "gameDVR":  1,
+                                                    "notifications":  "Normal"
+                                                }
+                                     },
+                     "Custom":  {
+                                    "description":  "User-defined AC/DC power mode, refresh rate, and Windows behavior.",
+                                    "powerOverlay":  "Custom",
+                                    "gameMode":  1,
+                                    "gameDVR":  1,
+                                    "notifications":  "Normal",
+                                    "allowOllama":  false,
+                                    "allowDocker":  false,
+                                    "ac":  {
+                                               "powerMode":  "Performance",
+                                               "refreshRateHz":  0,
+                                               "gameMode":  1,
+                                               "gameDVR":  1,
+                                               "notifications":  "Normal"
+                                           },
+                                    "dc":  {
+                                               "powerMode":  "BatterySaver",
+                                               "refreshRateHz":  60,
+                                               "gameMode":  1,
+                                               "gameDVR":  1,
+                                               "notifications":  "Normal"
+                                           }
+                                }
                  }
 }

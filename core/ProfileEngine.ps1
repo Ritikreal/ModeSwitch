@@ -1,10 +1,12 @@
 # ModeSwitch ProfileEngine
-# Applies a profile only when its script completes successfully and verifies its result.
+# Applies profiles safely, preserves baseline & backups, and verifies results honestly.
 
 $ErrorActionPreference = 'Stop'
 $script:ModeSwitchRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $script:ConfigFile = Join-Path $script:ModeSwitchRoot 'config.json'
 $script:HistoryFile = Join-Path $script:ModeSwitchRoot 'state_history.json'
+$script:BackupDir = Join-Path $script:ModeSwitchRoot 'backups'
+$script:OriginalBaselineFile = Join-Path $script:BackupDir 'original_baseline.json'
 $script:LogDirectory = Join-Path $script:ModeSwitchRoot 'logs'
 $script:LogFile = Join-Path $script:LogDirectory 'modeswitch.log'
 
@@ -13,43 +15,183 @@ $script:LogFile = Join-Path $script:LogDirectory 'modeswitch.log'
 function Write-EngineLog {
     param([string]$Message)
     try {
-        if (-not (Test-Path $script:LogDirectory)) {
+        if (-not (Test-Path -LiteralPath $script:LogDirectory)) {
             New-Item -ItemType Directory -Path $script:LogDirectory -Force | Out-Null
         }
-        Add-Content -Path $script:LogFile -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] [Engine] $Message"
+        Add-Content -LiteralPath $script:LogFile -Value "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] [Engine] $Message" -Encoding UTF8
     } catch { }
+}
+
+function Save-JsonAtomic {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)]$Data
+    )
+    $dir = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $tmp = $Path + '.tmp'
+    $json = $Data | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText($tmp, $json, [System.Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $tmp -Destination $Path -Force
+}
+
+function Read-SafeRegDword {
+    param([string]$Path, [string]$Name)
+    $result = @{ Existed = $false; Value = 0 }
+    try {
+        if (Test-Path -LiteralPath $Path) {
+            $item = Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction Stop
+            if ($null -ne $item.$Name) {
+                $result.Existed = $true
+                $result.Value = [int]$item.$Name
+            }
+        }
+    } catch { }
+    return $result
+}
+
+function Capture-BaselineSnapshotIfMissing {
+    param([switch]$Force)
+    try {
+        if (-not $Force -and (Test-Path -LiteralPath $script:OriginalBaselineFile)) {
+            return $true
+        }
+        $disp = [ModeSwitchNativePS]::GetCurrentDisplayMode()
+        $gm = Read-SafeRegDword -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AllowAutoGameMode'
+        $gdvr = Read-SafeRegDword -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled'
+        $appCap = Read-SafeRegDword -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled'
+        $notif = Read-SafeRegDword -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings' -Name 'NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND'
+
+        $autostartExisted = $false
+        $autostartVal = ''
+        try {
+            $run = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'ModeSwitch' -ErrorAction Stop
+            if ($null -ne $run.ModeSwitch) {
+                $autostartExisted = $true
+                $autostartVal = [string]$run.ModeSwitch
+            }
+        } catch { }
+
+        $snap = [PSCustomObject]@{
+            recordedAt             = (Get-Date).ToString('o')
+            activeSchemeGuid       = [ModeSwitchNativePS]::GetActiveSchemeGuid()
+            activeOverlayGuid      = [ModeSwitchNativePS]::GetActiveOverlayGuid()
+            displayWidth           = $disp[0]
+            displayHeight          = $disp[1]
+            displayRefreshRateHz   = $disp[2]
+            gameModeExisted        = $gm.Existed
+            allowAutoGameMode      = $gm.Value
+            gameDvrExisted         = $gdvr.Existed
+            gameDvrEnabled         = $gdvr.Value
+            appCaptureExisted      = $appCap.Existed
+            appCaptureEnabled      = $appCap.Value
+            notificationSoundExisted = $notif.Existed
+            notificationSoundValue = $notif.Value
+            autostartExisted       = $autostartExisted
+            autostartValue         = $autostartVal
+        }
+        Save-JsonAtomic -Path $script:OriginalBaselineFile -Data $snap
+        Write-EngineLog "Captured original baseline snapshot to $script:OriginalBaselineFile"
+        return $true
+    } catch {
+        Write-EngineLog "Baseline capture warning: $($_.Exception.Message)"
+        return $false
+    }
 }
 
 function Get-CurrentProfile {
     try {
-        if (-not (Test-Path $script:ConfigFile)) { return 'Unknown' }
+        if (-not (Test-Path -LiteralPath $script:ConfigFile)) { return 'Everyday' }
         $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw | ConvertFrom-Json -ErrorAction Stop
-        if ($cfg.activeProfile -in @('Everyday','Gaming','Development')) { return [string]$cfg.activeProfile }
+        if ($cfg.activeProfile -in @('Everyday','Gaming','Development','Custom')) { return [string]$cfg.activeProfile }
     } catch { }
-    return 'Unknown'
+    return 'Everyday'
 }
 
 function Add-ProfileHistory {
     param([string]$FromProfile, [string]$ToProfile)
     try {
-        $history = [PSCustomObject]@{ history = @() }
-        if (Test-Path $script:HistoryFile) {
+        $existing = $null
+        if (Test-Path -LiteralPath $script:HistoryFile) {
             $existing = Get-Content -LiteralPath $script:HistoryFile -Raw | ConvertFrom-Json -ErrorAction Stop
-            if ($existing.history) { $history.history = @($existing.history) }
-            if ($existing.PSObject.Properties['closedApps']) {
-                $history | Add-Member -NotePropertyName closedApps -NotePropertyValue @($existing.closedApps) -Force
-            }
         }
-        $history.history += [PSCustomObject]@{
-            Timestamp = (Get-Date).ToString('o')
+        $entries = @()
+        if ($existing -and $existing.history) { $entries = @($existing.history) }
+        $entries += [PSCustomObject]@{
+            Timestamp   = (Get-Date).ToString('o')
             FromProfile = $FromProfile
-            ToProfile = $ToProfile
+            ToProfile   = $ToProfile
         }
-        $temp = $script:HistoryFile + '.tmp'
-        $history | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $temp -Encoding UTF8
-        Move-Item -LiteralPath $temp -Destination $script:HistoryFile -Force
+        if ($entries.Count -gt 250) {
+            $entries = @($entries | Select-Object -Last 250)
+        }
+
+        $out = [ordered]@{}
+        if ($existing -and $existing.PSObject.Properties['baseline']) {
+            $out.baseline = $existing.baseline
+        }
+        $out.history = $entries
+        if ($existing -and $existing.PSObject.Properties['closedApps']) {
+            $out.closedApps = @($existing.closedApps)
+        } else {
+            $out.closedApps = @()
+        }
+
+        Save-JsonAtomic -Path $script:HistoryFile -Data ([PSCustomObject]$out)
     } catch {
         Write-EngineLog "History write warning: $($_.Exception.Message)"
+    }
+}
+
+function Resolve-ProfileSourceConfig {
+    param(
+        $Config,
+        [string]$ProfileName,
+        [string]$PowerSource
+    )
+    $srcKey = if ($PowerSource -eq 'AC') { 'ac' } else { 'dc' }
+    $prof = $null
+    if ($Config -and $Config.profiles -and $Config.profiles.PSObject.Properties[$ProfileName]) {
+        $prof = $Config.profiles.PSObject.Properties[$ProfileName].Value
+    }
+
+    $powerMode = 'Balanced'
+    $refreshHz = 0
+    $gameMode = 1
+    $gameDvr = if ($ProfileName -eq 'Gaming') { 0 } else { 1 }
+    $notifications = if ($ProfileName -eq 'Gaming') { 'FocusAssist' } else { 'Normal' }
+
+    if ($prof) {
+        if ($prof.PSObject.Properties[$srcKey] -and $prof.$srcKey) {
+            $sub = $prof.$srcKey
+            if ($sub.PSObject.Properties['powerMode'] -and $sub.powerMode) { $powerMode = [string]$sub.powerMode }
+            if ($sub.PSObject.Properties['refreshRateHz']) { $refreshHz = [int]$sub.refreshRateHz }
+            if ($sub.PSObject.Properties['gameMode']) { $gameMode = [int]$sub.gameMode }
+            if ($sub.PSObject.Properties['gameDVR']) { $gameDvr = [int]$sub.gameDVR }
+            if ($sub.PSObject.Properties['notifications'] -and $sub.notifications) { $notifications = [string]$sub.notifications }
+        } else {
+            if ($prof.PSObject.Properties['powerOverlay'] -and $prof.powerOverlay) { $powerMode = [string]$prof.powerOverlay }
+            if ($prof.PSObject.Properties['gameMode']) { $gameMode = [int]$prof.gameMode }
+            if ($prof.PSObject.Properties['gameDVR']) { $gameDvr = [int]$prof.gameDVR }
+            if ($prof.PSObject.Properties['notifications'] -and $prof.notifications) { $notifications = [string]$prof.notifications }
+        }
+    }
+
+    if ((Resolve-ModeSwitchPowerPreferenceName $powerMode) -eq 'Custom' -and $Config -and $Config.customPowerPreference) {
+        $cp = $Config.customPowerPreference
+        $powerMode = if ($PowerSource -eq 'AC') { [string]$cp.acPowerMode } else { [string]$cp.dcPowerMode }
+        if ($refreshHz -le 0) {
+            $refreshHz = if ($PowerSource -eq 'AC') { [int]$cp.acRefreshRateHz } else { [int]$cp.dcRefreshRateHz }
+        }
+    }
+
+    return [PSCustomObject]@{
+        PowerSource   = $PowerSource
+        PowerMode     = (Resolve-ModeSwitchPowerPreferenceName $powerMode)
+        RefreshRateHz = $refreshHz
+        GameMode      = $gameMode
+        GameDVR       = $gameDvr
+        Notifications = $notifications
     }
 }
 
@@ -57,23 +199,49 @@ function Apply-Profile {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory=$true)]
-        [ValidateSet('Everyday','Gaming','Development')]
+        [ValidateSet('Everyday','Gaming','Development','Custom')]
         [string]$ProfileName,
+        [ValidateSet('Auto','AC','DC')]
+        [string]$PowerSource = 'Auto',
         [switch]$CloseOptionalApps,
+        [switch]$ApplyDisplayRefresh,
         [switch]$Quiet
     )
 
+    [void](Capture-BaselineSnapshotIfMissing)
+
     $current = Get-CurrentProfile
+    $resolvedSource = if ($PowerSource -eq 'Auto') { [ModeSwitchNativePS]::GetPowerSource() } else { $PowerSource }
     $profileScript = Join-Path (Join-Path $script:ModeSwitchRoot 'profiles') ($ProfileName.ToLowerInvariant() + '.ps1')
     if (-not (Test-Path -LiteralPath $profileScript)) {
         Write-EngineLog "FAILED: profile script missing: $profileScript"
         return $false
     }
 
-    Write-EngineLog "Applying $ProfileName (current: $current)"
+    if (-not (Test-Path -LiteralPath $script:ConfigFile)) {
+        Write-EngineLog 'FAILED: config.json is missing; refusing to switch profile.'
+        return $false
+    }
+
+    $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw | ConvertFrom-Json -ErrorAction Stop
+    $resolved = Resolve-ProfileSourceConfig -Config $cfg -ProfileName $ProfileName -PowerSource $resolvedSource
+
+    Write-EngineLog "Applying $ProfileName (current: $current, source: $resolvedSource, powerMode: $($resolved.PowerMode))"
     try {
-        $params = @{ Quiet = [bool]$Quiet }
-        if ($ProfileName -eq 'Gaming') { $params.CloseOptionalApps = [bool]$CloseOptionalApps }
+        $params = @{
+            Quiet             = [bool]$Quiet
+            ResolvedPowerMode = $resolved.PowerMode
+            Notifications     = $resolved.Notifications
+            GameMode          = $resolved.GameMode
+            GameDVR           = $resolved.GameDVR
+        }
+        if ($ProfileName -eq 'Gaming') {
+            $params.CloseOptionalApps = [bool]$CloseOptionalApps
+            if ($cfg.gamingCloseApprovedApps) {
+                $params.ApprovedApps = @($cfg.gamingCloseApprovedApps)
+            }
+        }
+
         $output = @(& $profileScript @params 2>&1)
         if ($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) {
             throw (($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | Out-String).Trim())
@@ -83,18 +251,22 @@ function Apply-Profile {
             throw 'Profile script did not return an explicit success value.'
         }
 
-        if (-not (Test-Path -LiteralPath $script:ConfigFile)) {
-            throw 'config.json is missing; refusing to report a successful switch.'
+        if ($ApplyDisplayRefresh -and $resolved.RefreshRateHz -gt 0) {
+            $supported = @([ModeSwitchNativePS]::GetSupportedRefreshRates())
+            if ($supported -contains $resolved.RefreshRateHz) {
+                $dispRc = [ModeSwitchNativePS]::SetDisplayRefreshRate($resolved.RefreshRateHz)
+                Write-EngineLog "Display refresh ($($resolved.RefreshRateHz) Hz) result code: $dispRc"
+            } else {
+                Write-EngineLog "Skipped unsupported display refresh $($resolved.RefreshRateHz) Hz (supported: $($supported -join ', '))."
+            }
         }
-        $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw | ConvertFrom-Json -ErrorAction Stop
+
         $cfg.previousProfile = $current
         $cfg.activeProfile = $ProfileName
-        $tempConfig = $script:ConfigFile + '.tmp'
-        $cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $tempConfig -Encoding UTF8
-        Move-Item -LiteralPath $tempConfig -Destination $script:ConfigFile -Force
+        Save-JsonAtomic -Path $script:ConfigFile -Data $cfg
 
         Add-ProfileHistory -FromProfile $current -ToProfile $ProfileName
-        Write-EngineLog "SUCCESS: $ProfileName applied and config updated."
+        Write-EngineLog "SUCCESS: $ProfileName applied ($resolvedSource / $($resolved.PowerMode)) and config updated."
         return $true
     } catch {
         Write-EngineLog "FAILED: $ProfileName was not committed: $($_.Exception.Message)"
@@ -106,25 +278,58 @@ function Restore-PreviousProfile {
     try {
         $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw | ConvertFrom-Json -ErrorAction Stop
         $target = [string]$cfg.previousProfile
-        if ($target -in @('Everyday','Gaming','Development') -and $target -ne $cfg.activeProfile) {
-            return Apply-Profile -ProfileName $target
+        if ($target -in @('Everyday','Gaming','Development','Custom') -and $target -ne $cfg.activeProfile) {
+            return Apply-Profile -ProfileName $target -Quiet
         }
     } catch { Write-EngineLog "Restore previous profile failed: $($_.Exception.Message)" }
     return $false
 }
 
+function Restore-BaselineSettings {
+    if (-not (Test-Path -LiteralPath $script:OriginalBaselineFile)) {
+        Write-EngineLog 'Baseline restore cancelled: no captured baseline found in backups/original_baseline.json.'
+        return $false
+    }
+    try {
+        $snap = Get-Content -LiteralPath $script:OriginalBaselineFile -Raw | ConvertFrom-Json -ErrorAction Stop
+        if (-not [string]::IsNullOrWhiteSpace($snap.activeSchemeGuid)) {
+            & powercfg.exe /setactive $snap.activeSchemeGuid | Out-Null
+        }
+        if (-not [string]::IsNullOrWhiteSpace($snap.activeOverlayGuid)) {
+            [void][ModeSwitchNativePS]::SetActiveOverlayGuid([Guid]::Parse($snap.activeOverlayGuid))
+        }
+
+        $regSpecs = @(
+            @{ Path = 'HKCU:\Software\Microsoft\GameBar'; Name = 'AllowAutoGameMode'; Existed = [bool]$snap.gameModeExisted; Value = [int]$snap.allowAutoGameMode },
+            @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_Enabled'; Existed = [bool]$snap.gameDvrExisted; Value = [int]$snap.gameDvrEnabled },
+            @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'; Name = 'AppCaptureEnabled'; Existed = [bool]$snap.appCaptureExisted; Value = [int]$snap.appCaptureEnabled },
+            @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'; Name = 'NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND'; Existed = [bool]$snap.notificationSoundExisted; Value = [int]$snap.notificationSoundValue }
+        )
+        foreach ($r in $regSpecs) {
+            if ($r.Existed) {
+                if (-not (Test-Path -LiteralPath $r.Path)) { New-Item -Path $r.Path -Force | Out-Null }
+                Set-ItemProperty -LiteralPath $r.Path -Name $r.Name -Value $r.Value -Type DWord
+            } elseif (Test-Path -LiteralPath $r.Path) {
+                Remove-ItemProperty -LiteralPath $r.Path -Name $r.Name -ErrorAction SilentlyContinue
+            }
+        }
+        Write-EngineLog 'SUCCESS: Restored captured baseline Windows settings.'
+        return $true
+    } catch {
+        Write-EngineLog "FAILED: Baseline restore error: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Reset-ToDefaults {
-    # No reliable baseline snapshot exists. Never overwrite user registry values,
-    # power settings, or ~/.wslconfig with guessed defaults.
-    Write-EngineLog 'Reset cancelled: no captured baseline is available. No Windows settings were changed.'
-    return $false
+    return Restore-BaselineSettings
 }
 
 function Start-OllamaWorkload {
     $command = Get-Command 'ollama.exe' -ErrorAction SilentlyContinue
     if (-not $command) {
         $candidate = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
-        if (Test-Path $candidate) { $exe = $candidate } else { return $false }
+        if (Test-Path -LiteralPath $candidate) { $exe = $candidate } else { return $false }
     } else { $exe = $command.Source }
     try {
         if (-not (Get-Process -Name 'ollama' -ErrorAction SilentlyContinue)) {
@@ -136,13 +341,12 @@ function Start-OllamaWorkload {
 }
 
 function Stop-OllamaWorkload {
-    # Do not force-kill Ollama: it may be serving an active model request.
-    $processes = Get-Process -Name 'ollama' -ErrorAction SilentlyContinue
+    $processes = Get-Process -Name 'ollama','ollama app' -ErrorAction SilentlyContinue
     if (-not $processes) { return $true }
     foreach ($process in $processes) {
         try { if ($process.MainWindowHandle -ne 0) { [void]$process.CloseMainWindow() } } catch { }
     }
-    Write-EngineLog 'Sent graceful close request to Ollama; active background services may remain.'
+    Write-EngineLog 'Sent graceful close request to Ollama; active background services are not force-killed.'
     return $true
 }
 
@@ -151,7 +355,7 @@ function Start-DockerWorkload {
         (Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'),
         (Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\Docker Desktop.exe')
     )
-    $exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $exe = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $exe) { return $false }
     try {
         if (-not (Get-Process -Name 'Docker Desktop' -ErrorAction SilentlyContinue)) {
