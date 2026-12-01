@@ -24,3 +24,9 @@ No unsigned EXE should be mistaken for a Microsoft/HP-certified utility. GitHub 
 ## License
 
 GPL-3.0. Includes code based on Mem Reduct (c) Henry++ 2011–2026. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+
+## Distribution
+
+Official portable ZIP: GitHub Releases for tag `v0.9.0-beta.1`. The ZIP is assembled on a Windows GitHub Actions runner and its checksum is supplied as `SHA256SUMS.txt`. The installation is portable: extract all files, then run `ModeSwitch.exe`.
+
+The beta does not update or overwrite the existing installed executable, and the branch `main` remains unchanged until hardware testing and review.
