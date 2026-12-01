@@ -160,6 +160,7 @@ function Resolve-ProfileSourceConfig {
     $gameMode = 1
     $gameDvr = if ($ProfileName -eq 'Gaming') { 0 } else { 1 }
     $notifications = if ($ProfileName -eq 'Gaming') { 'FocusAssist' } else { 'Normal' }
+    $sleepMinutes = $null
 
     if ($prof) {
         if ($prof.PSObject.Properties[$srcKey] -and $prof.$srcKey) {
@@ -169,6 +170,7 @@ function Resolve-ProfileSourceConfig {
             if ($sub.PSObject.Properties['gameMode']) { $gameMode = [int]$sub.gameMode }
             if ($sub.PSObject.Properties['gameDVR']) { $gameDvr = [int]$sub.gameDVR }
             if ($sub.PSObject.Properties['notifications'] -and $sub.notifications) { $notifications = [string]$sub.notifications }
+            if ($sub.PSObject.Properties['sleepAfterMinutes'] -and $null -ne $sub.sleepAfterMinutes) { $sleepMinutes = [int]$sub.sleepAfterMinutes }
         } else {
             if ($prof.PSObject.Properties['powerOverlay'] -and $prof.powerOverlay) { $powerMode = [string]$prof.powerOverlay }
             if ($prof.PSObject.Properties['gameMode']) { $gameMode = [int]$prof.gameMode }
@@ -191,7 +193,8 @@ function Resolve-ProfileSourceConfig {
         RefreshRateHz = $refreshHz
         GameMode      = $gameMode
         GameDVR       = $gameDvr
-        Notifications = $notifications
+        Notifications = $notifications,
+        SleepMinutes  = $sleepMinutes
     }
 }
 
@@ -259,6 +262,15 @@ function Apply-Profile {
             } else {
                 Write-EngineLog "Skipped unsupported display refresh $($resolved.RefreshRateHz) Hz (supported: $($supported -join ', '))."
             }
+        }
+
+        # Apply sleep only after the profile script succeeds. Null = leave Windows untouched.
+        if ($null -ne $resolved.SleepMinutes) {
+            $sleepMinutes = [int]$resolved.SleepMinutes
+            if ($sleepMinutes -lt 0 -or $sleepMinutes -gt 1440) { throw 'Invalid sleep timeout in profile settings.' }
+            & powercfg.exe /change $(if ($resolvedSource -eq 'AC') { 'standby-timeout-ac' } else { 'standby-timeout-dc' }) $sleepMinutes | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "powercfg sleep timeout update failed (exit $LASTEXITCODE)." }
+            Write-EngineLog "Applied $resolvedSource idle sleep policy: $sleepMinutes minute(s), zero = never."
         }
 
         $cfg.previousProfile = $current
