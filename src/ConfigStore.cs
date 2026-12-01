@@ -197,7 +197,10 @@ namespace ModeSwitch {
             def.dc.powerMode = PowerPreferenceNames.Normalize(def.dc.powerMode);
             // Migration for older configs: preserve current Windows timeout unless explicitly configured.
             // Gaming: no idle sleep; Development: 30 minutes; Everyday: preserve until user sets it.
-            if (assignSleepDefaults && key == ProfileNames.Gaming) {
+            if (assignSleepDefaults && key == ProfileNames.Everyday) {
+                if (!def.ac.sleepAfterMinutes.HasValue) def.ac.sleepAfterMinutes = 30;
+                if (!def.dc.sleepAfterMinutes.HasValue) def.dc.sleepAfterMinutes = 15;
+            } else if (assignSleepDefaults && key == ProfileNames.Gaming) {
                 if (!def.ac.sleepAfterMinutes.HasValue) def.ac.sleepAfterMinutes = 0;
                 if (!def.dc.sleepAfterMinutes.HasValue) def.dc.sleepAfterMinutes = 0;
             } else if (assignSleepDefaults && key == ProfileNames.Development) {
