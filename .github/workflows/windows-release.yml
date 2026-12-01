@@ -1,0 +1,97 @@
+name: Windows portable build and beta release
+on:
+  push:
+    branches: [dev/comprehensive-pass]
+  workflow_dispatch:
+    inputs:
+      publish_beta:
+        description: "Publish the beta package after a passing Windows build"
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: modeswitch-windows-preview
+  cancel-in-progress: true
+jobs:
+  windows-build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native WinForms executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path $csc)) { throw "C# compiler unavailable: $csc" }
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+          $sources = @(Get-ChildItem -Path 'src' -Filter '*.cs' -File | ForEach-Object FullName)
+          if ($sources.Count -lt 12) { throw "Unexpected source file count: $($sources.Count)" }
+          $args = @(
+            '/nologo', '/warn:4', '/target:winexe', '/platform:anycpu',
+            '/win32manifest:app.manifest', '/out:dist\ModeSwitch.exe',
+            '/reference:System.dll', '/reference:System.Core.dll',
+            '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
+            '/reference:System.Web.Extensions.dll', '/reference:System.Management.dll',
+            '/reference:System.ServiceProcess.dll'
+          )
+          & $csc @args @sources
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path 'dist\ModeSwitch.exe')) { throw "C# compilation failed" }
+      - name: Validate portable distribution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item -Path 'core', 'profiles', 'assets' -Destination 'dist' -Recurse
+          Copy-Item 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md' -Destination 'dist'
+          # Never ship personal state, old binaries, logs, backup snapshots or dev config.
+          $cfg = Get-Content 'config.json' -Raw | ConvertFrom-Json
+          $cfg.activeProfile = 'Everyday'
+          $cfg.previousProfile = 'Everyday'
+          $cfg.autostartWithWindows = $false
+          $cfg.startMinimized = $false
+          $cfg.sleepDefaultsMigrated = $false
+          $cfg.appRules = @()
+          $cfg.gamingCloseApprovedApps = @()
+          foreach ($p in $cfg.profiles.PSObject.Properties) {
+            $p.Value.ac.refreshRateHz = 0
+            $p.Value.dc.refreshRateHz = 0
+            foreach ($src in @($p.Value.ac, $p.Value.dc)) {
+              $src | Add-Member -NotePropertyName 'sleepAfterMinutes' -NotePropertyValue $null -Force
+              $src | Add-Member -NotePropertyName 'sleepAfterSeconds' -NotePropertyValue 0 -Force
+            }
+          }
+          $cfg | ConvertTo-Json -Depth 15 | Set-Content 'dist\config.json' -Encoding UTF8
+          if (!(Test-Path 'dist\core\ProfileEngine.ps1') -or !(Test-Path 'dist\profiles\everyday.ps1')) { throw "Missing backend scripts" }
+          $version = '0.9.0-beta.1'
+          Compress-Archive -Path 'dist\*' -DestinationPath "ModeSwitch-v$version-win-portable.zip" -CompressionLevel Optimal -Force
+          Get-FileHash "ModeSwitch-v$version-win-portable.zip" -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLowerInvariant())  ModeSwitch-v$version-win-portable.zip" } |
+            Set-Content 'SHA256SUMS.txt'
+      - name: Upload portable application package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModeSwitch-v0.9.0-beta.1-win-portable
+          path: |
+            ModeSwitch-v0.9.0-beta.1-win-portable.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish GitHub prerelease
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || contains(github.event.head_commit.message, '[publish-beta]') }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = 'v0.9.0-beta.1'
+          $files = @('ModeSwitch-v0.9.0-beta.1-win-portable.zip','SHA256SUMS.txt')
+          gh release view $version --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $version @files --clobber --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed' }
+          } else {
+            gh release create $version @files --target $env:GITHUB_SHA --title 'ModeSwitch 0.9.0 beta 1' --notes-file RELEASE_NOTES.md --prerelease --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw 'Creating GitHub prerelease failed' }
+          }
