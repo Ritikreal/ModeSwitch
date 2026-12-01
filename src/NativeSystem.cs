@@ -412,7 +412,8 @@ namespace ModeSwitch {
             m.RamPercent = ramPct;
 
             PowerStatus ps = SystemInformation.PowerStatus;
-            m.HasBattery = (ps.BatteryChargeStatus & BatteryChargeStatus.NoSystemBattery) == 0;
+            m.HasBattery = ps.BatteryChargeStatus != BatteryChargeStatus.Unknown && (ps.BatteryChargeStatus & BatteryChargeStatus.NoSystemBattery) == 0;
+            m.BatteryPercent = -1;
             m.IsPluggedIn = ps.PowerLineStatus == PowerLineStatus.Online;
             if (ps.BatteryLifePercent >= 0f && ps.BatteryLifePercent <= 1f) {
                 m.BatteryPercent = (int)Math.Round(ps.BatteryLifePercent * 100f);
