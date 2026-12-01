@@ -211,7 +211,7 @@ namespace ModeSwitch {
                 }
             }
             _detailedSize = Size;
-            _compactSize = new Size((int)(760 * _uiScale), (int)(440 * _uiScale));
+            _compactSize = new Size((int)(720 * _uiScale), (int)(440 * _uiScale));
             LayoutHeader();
         }
 
@@ -235,6 +235,8 @@ namespace ModeSwitch {
                 if (_detailed && !detailed && WindowState == FormWindowState.Normal) _detailedSize = Size;
                 _detailed = detailed;
                 WindowState = FormWindowState.Normal;
+                MaximizeBox = detailed;
+                FormBorderStyle = detailed ? FormBorderStyle.Sizable : FormBorderStyle.FixedSingle;
                 _navigation.Visible = detailed;
                 _shell.RowStyles[1].Height = 0;
                 _workspace.ColumnStyles[0].SizeType = SizeType.Absolute;
@@ -253,6 +255,7 @@ namespace ModeSwitch {
                 Rectangle work = Screen.FromControl(this).WorkingArea;
                 Size desired = detailed ? _detailedSize : _compactSize;
                 Size = new Size(Math.Min(work.Width, desired.Width), Math.Min(work.Height, desired.Height));
+                if (!detailed) Location = new Point(work.Left + (work.Width - Width) / 2, work.Top + (work.Height - Height) / 2);
                 SelectTab(detailed ? "Dashboard" : "Profiles");
             } finally {
                 contentHost.ResumeLayout(true);
@@ -280,8 +283,12 @@ namespace ModeSwitch {
                         using (SolidBrush tint = new SolidBrush(Color.FromArgb(Theme.IsLight ? 218 : 190, Theme.Canvas))) g.FillRectangle(tint, 0, 0, w, h);
                     }
                 }
-                _header.BackgroundImage = _wallpaper;
-                _header.BackgroundImageLayout = ImageLayout.Stretch;
+                // Use wallpaper-derived surface color rather than stretching the desktop into a narrow banner.
+                Color sample = _wallpaper.GetPixel(w / 4, h / 4);
+                _header.BackColor = sample;
+                foreach (Control child in _header.Controls) {
+                    if (child is Label) child.BackColor = sample;
+                }
             } catch { }
         }
 
