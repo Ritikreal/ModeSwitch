@@ -323,7 +323,7 @@ namespace ModeSwitch {
         }
 
         private void RebuildRefreshRateChips() {
-            hzFlow.Controls.Clear();
+            while (hzFlow.Controls.Count > 0) hzFlow.Controls[0].Dispose();
             List<int> rates = _caps != null && _caps.SupportedRefreshRatesHz != null ? _caps.SupportedRefreshRatesHz : new List<int>();
             if (rates.Count == 0) {
                 hzFlow.Controls.Add(Theme.CreateMutedLabel("No switchable refresh rates reported."));
@@ -339,7 +339,7 @@ namespace ModeSwitch {
 
         private void RebuildTrayRefreshMenu() {
             if (trayHzMenu == null) return;
-            trayHzMenu.DropDownItems.Clear();
+            while (trayHzMenu.DropDownItems.Count > 0) trayHzMenu.DropDownItems[0].Dispose();
             List<int> rates = _caps != null && _caps.SupportedRefreshRatesHz != null ? _caps.SupportedRefreshRatesHz : new List<int>();
             if (rates.Count == 0) {
                 trayHzMenu.DropDownItems.Add("Unavailable").Enabled = false;
@@ -648,7 +648,7 @@ namespace ModeSwitch {
         private void OnMetricsUpdated(SystemMetrics m) {
             if (IsDisposed || m == null) return;
             _lastMetrics = m;
-            string powerSrc = m.IsPluggedIn ? "Plugged in" : (m.HasBattery ? m.BatteryPercent + "% Battery" : "DC");
+            string powerSrc = m.IsPluggedIn ? "Plugged in" : (m.HasBattery && m.BatteryPercent >= 0 ? m.BatteryPercent + "% Battery" : "DC");
             lblHeaderSummary.Text = string.Format("{0}   ·   {1}   ·   {2}x{3} @ {4} Hz",
                 powerSrc,
                 PowerPreferenceNames.DisplayLabel(m.ActivePowerMode),
