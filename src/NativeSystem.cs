@@ -61,6 +61,32 @@ namespace ModeSwitch {
         [DllImport("powrprof.dll")]
         private static extern uint PowerSetActiveScheme(IntPtr UserRootPowerKey, ref Guid SchemeGuid);
 
+        private static readonly Guid SleepSubgroup = new Guid("238c9fa8-0aad-41ed-83f4-97be242c8f20");
+        private static readonly Guid SleepTimeoutSetting = new Guid("29f6c1db-86da-48c5-9fdb-f2b67b1f44da");
+        [DllImport("powrprof.dll")]
+        private static extern uint PowerWriteACValueIndex(IntPtr root, ref Guid scheme, ref Guid group, ref Guid setting, uint value);
+        [DllImport("powrprof.dll")]
+        private static extern uint PowerWriteDCValueIndex(IntPtr root, ref Guid scheme, ref Guid group, ref Guid setting, uint value);
+
+        public static bool RestoreSleepPolicy(Guid scheme, long acSeconds, long dcSeconds, out string error) {
+            error = null;
+            if (scheme == Guid.Empty || acSeconds < 0 || dcSeconds < 0 || acSeconds > uint.MaxValue || dcSeconds > uint.MaxValue) {
+                error = "Invalid original sleep policy snapshot.";
+                return false;
+            }
+            try {
+                Guid group = SleepSubgroup, setting = SleepTimeoutSetting;
+                uint ac = PowerWriteACValueIndex(IntPtr.Zero, ref scheme, ref group, ref setting, (uint)acSeconds);
+                uint dc = PowerWriteDCValueIndex(IntPtr.Zero, ref scheme, ref group, ref setting, (uint)dcSeconds);
+                if (ac == 0 && dc == 0) return true;
+                error = "AC=" + ac + ", DC=" + dc;
+                return false;
+            } catch (Exception ex) {
+                error = ex.Message;
+                return false;
+            }
+        }
+
         [DllImport("powrprof.dll")]
         private static extern uint PowerGetActualOverlayScheme(out Guid ActualOverlayGuid);
 
