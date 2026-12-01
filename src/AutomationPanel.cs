@@ -52,6 +52,12 @@ namespace ModeSwitch {
                 Padding = new Padding(0, 4, 0, 12)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            Label pageTitle = Theme.CreateSectionTitle("Automation");
+            pageTitle.Margin = new Padding(0, 8, 0, 4);
+            root.Controls.Add(pageTitle);
+            Label pageSubtitle = Theme.CreateMutedLabel("Manage charger, battery and application rules");
+            pageSubtitle.Margin = new Padding(0, 0, 0, 12);
+            root.Controls.Add(pageSubtitle);
 
             // Status & Override Card
             Panel statusCard = Theme.CreateCardPanel();
@@ -61,7 +67,7 @@ namespace ModeSwitch {
 
             Label statusTitle = Theme.CreateSectionTitle("Automation State & Manual Override");
             statusTitle.Location = new Point(14, 10);
-            lblAutoStatus = new Label { Text = "Checking automation state...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(14, 34), Size = new Size(420, 28) };
+            lblAutoStatus = new Label { Text = "Checking automation state...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(14, 34), Size = new Size(420, 28), AutoEllipsis = true };
 
             btnPauseResume = Theme.CreateButton("Pause", false);
             btnPauseResume.Size = new Size(92, 30);
@@ -91,7 +97,7 @@ namespace ModeSwitch {
             // Power & Battery Automation Card
             Panel powerCard = Theme.CreateCardPanel();
             powerCard.Dock = DockStyle.Top;
-            powerCard.Height = 194;
+            powerCard.Height = 218;
             powerCard.Margin = new Padding(0, 0, 0, 10);
 
             Label pTitle = Theme.CreateSectionTitle("Charger & Battery Rules");
@@ -114,7 +120,7 @@ namespace ModeSwitch {
             cmbDcProfile.Location = new Point(494, 86);
             cmbDcProfile.Size = new Size(110, 26);
 
-            chkBatteryLow = new CheckBox { Text = "On battery below", ForeColor = Theme.TextPrimary, Location = new Point(14, 118), AutoSize = true };
+            chkBatteryLow = new CheckBox { Text = "Battery at or below", ForeColor = Theme.TextPrimary, Location = new Point(14, 118), AutoSize = true };
             numBatteryPct = new NumericUpDown { Minimum = 5, Maximum = 95, Value = 20, BackColor = Theme.SurfaceAlt, ForeColor = Theme.TextPrimary, Location = new Point(150, 116), Size = new Size(56, 24) };
             Label lblPctSwitch = new Label { Text = "% switch to:", ForeColor = Theme.TextSecondary, Location = new Point(214, 120), AutoSize = true };
             cmbBatteryProfile = Theme.CreateComboBox();
@@ -123,7 +129,7 @@ namespace ModeSwitch {
             cmbBatteryProfile.Size = new Size(118, 26);
 
             chkRestoreOnAppExit = new CheckBox { Text = "Restore previous profile when triggered app closes", ForeColor = Theme.TextPrimary, Location = new Point(14, 150), AutoSize = true };
-            chkPauseOnManual = new CheckBox { Text = "Pause active rule when I switch manually", ForeColor = Theme.TextPrimary, Location = new Point(350, 150), AutoSize = true };
+            chkPauseOnManual = new CheckBox { Text = "Pause active rule when I switch manually", ForeColor = Theme.TextPrimary, Location = new Point(14, 176), AutoSize = true };
 
             powerCard.Controls.AddRange(new Control[] {
                 chkEnabled, chkReapplyOnPower, chkSwitchOnCharger, lblAc, cmbAcProfile, lblDc, cmbDcProfile,
