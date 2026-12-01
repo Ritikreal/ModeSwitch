@@ -70,6 +70,9 @@ namespace ModeSwitch {
         public int gameMode { get; set; }
         public int gameDVR { get; set; }
         public string notifications { get; set; }
+        // Null means preserve this device's current sleep setting.
+        // 0 means Never. Windows sleep policy accepts whole minutes only.
+        public int? sleepAfterMinutes { get; set; }
 
         public PowerSourceProfileSettings() {
             powerMode = PowerPreferenceNames.Balanced;
@@ -77,6 +80,7 @@ namespace ModeSwitch {
             gameMode = 1;
             gameDVR = 1;
             notifications = "Normal";
+            sleepAfterMinutes = null;
         }
 
         public PowerSourceProfileSettings Clone() {
@@ -85,7 +89,8 @@ namespace ModeSwitch {
                 refreshRateHz = this.refreshRateHz,
                 gameMode = this.gameMode,
                 gameDVR = this.gameDVR,
-                notifications = this.notifications
+                notifications = this.notifications,
+                sleepAfterMinutes = this.sleepAfterMinutes
             };
         }
     }
