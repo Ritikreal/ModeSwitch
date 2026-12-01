@@ -266,7 +266,13 @@ namespace ModeSwitch {
             if (func == null) return Task.FromResult(false);
 
             string cmd = ". '" + EscapePowerShellString(ScriptPath) + "'; if (-not (" + func + ")) { exit 2 }";
-            return RunPowerShellCommandAsync("workload:" + func, cmd);
+            return RunSerializedWorkloadAsync(func, cmd);
+        }
+
+        private static async Task<bool> RunSerializedWorkloadAsync(string func, string cmd) {
+            await SwitchLock.WaitAsync().ConfigureAwait(false);
+            try { return await RunPowerShellCommandAsync("workload:" + func, cmd).ConfigureAwait(false); }
+            finally { SwitchLock.Release(); }
         }
 
         public static Task<bool> ResetDefaultsAsync() {
@@ -326,12 +332,13 @@ namespace ModeSwitch {
 
                 Task completed = await Task.WhenAny(tcs.Task, Task.Delay(ProfileTimeoutMs)).ConfigureAwait(false);
                 if (completed != tcs.Task) {
-                    try { process.Kill(); } catch { }
+                    try { process.Kill(); process.WaitForExit(2000); } catch { }
                     ConfigStore.Log("Bridge", "TIMEOUT: " + label + " exceeded " + (ProfileTimeoutMs / 1000) + "s.");
                     return false;
                 }
 
                 int exitCode = await tcs.Task.ConfigureAwait(false);
+                await Task.Run(() => process.WaitForExit()).ConfigureAwait(false);
                 ConfigStore.Log("Bridge", "Finished " + label + " in " + sw.ElapsedMilliseconds + " ms (exit=" + exitCode + ").");
                 if (stdout.Length > 0) ConfigStore.Log("Bridge", "stdout: " + stdout.ToString().Trim());
                 if (stderr.Length > 0) ConfigStore.Log("Bridge", "stderr: " + stderr.ToString().Trim());
