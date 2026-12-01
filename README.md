@@ -79,3 +79,84 @@ logs/                 (created automatically)
 ## Development
 
 See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for changes and verification status.
+
+
+## Next development specification (2026-12-01)
+
+The following is the intended product roadmap, not a list of implemented features. Preserve the current working architecture unless a measured limitation requires a change.
+
+### Workspace and workflow
+
+New local project location: `%USERPROFILE%\Documents\Projects\ModeSwitch`. Resolve runtime resources relative to the executable or configured application data directory, not the old Tools folder. Audit shortcuts, startup registrations and scheduled tasks for stale paths.
+
+Work on `repair/ui-backend-pass` only; do not merge to main or force push. GitHub is the shared review and handoff workspace.
+
+```cmd
+cd /d "%USERPROFILE%\Documents\Projects\ModeSwitch"
+git status
+git switch repair/ui-backend-pass
+git pull --ff-only origin repair/ui-backend-pass
+```
+
+### Target profiles
+
+| Setting | Everyday (default) | Gaming | Development |
+|---|---|---|---|
+| Power preference | Balanced | Performance when supported | Balanced or Performance |
+| Display | Supported adaptive or user-selected rate | 120 Hz if supported | User-selected rate |
+| Game Mode | Restore user preference | Enabled | Restore user preference |
+| Background applications | Normal | Optional user-approved reduction | Normal |
+| Docker / Ollama | On demand only | On demand only | On demand only |
+| Notifications | Normal | Optional Do Not Disturb | Normal |
+| Search indexing | Normal | Optional reversible pause | Normal |
+| Defender / Firewall | Enabled | Enabled | Enabled |
+
+Do not force-close applications or stop active workloads. Do not confuse Windows power plans with power-mode overlays; discover supported capabilities, including Modern Standby, and report unavailable controls.
+
+### Independent power management
+
+- Battery Saver, Balanced, Performance and Custom preferences independent of the activity profile.
+- Separate AC and battery preferences, supported CPU boost/efficiency settings and display refresh-rate selection.
+- Explicit precedence: manual power override takes priority over profile defaults; optional low-battery automation must be user-configured and respect manual override policy.
+- Detect actual available plans and refresh rates; preserve OEM AMD thermal/power management. Never use unsupported registry hacks.
+
+### Automation and tray
+
+Opt-in rules for charger connect/disconnect, configured game launches/exits, Roblox Studio and VS Code, low battery (20%, optional 10%), and Windows startup. Restore previous profile after an automatic rule ends. Handle overlapping rules deterministically, debounce events, and provide manual override, pause and exclusions. Add optional startup, tray quick switching and notifications. Avoid intrusive background polling.
+
+### UI and monitoring
+
+Modern native dark graphite interface with green accents, three clear profile cards, verified active state, independent power selector, compact system dashboard and settings. Support DPI scaling, keyboard navigation, accessible contrast, narrow windows, light/dark themes and reduced animations. Keep backend work off the UI thread and display pending/error/partial states.
+
+Monitor CPU, GPU, RAM, battery percentage, charging state, estimated remaining time, battery health, refresh rate and active power settings. Temperatures only where supported. Show unavailable rather than invented readings. Settings should cover General, Power, Automation, Gaming, Development, Appearance, Advanced/Recovery and About.
+
+### Safety and reliability
+
+- Defender and Firewall remain enabled; never enable BitLocker or Device Encryption automatically. Preserve Windows Update and essential services.
+- Capture original values before first mutation; journal changes, verify actual state, roll back failed transitions and provide restoration of only app-owned changes. Handle external setting changes without silently overwriting them.
+- Serialize profile changes, handle permissions and cancellation, and use least privilege. Never report success solely because a subprocess exited successfully.
+- Preserve user files, unsaved work, WSL distributions and development workloads.
+- Test on Windows 11 Home / AtlasOS with HP OmniBook X Flip 16, Ryzen AI 7 350, Radeon 860M, 32 GB RAM and 2880x1800 120 Hz display; detect hardware dynamically.
+
+### Performance targets (measure, do not claim without evidence)
+
+Startup under 2 seconds, idle CPU below 0.5% average, idle RAM below 50 MB where practical, ordinary profile transitions in 1–5 seconds, no UI freezing. Prefer event-driven monitoring and avoid repeated PowerShell process launches. Retain native lightweight architecture; avoid Electron or unnecessary services.
+
+### Codex execution roadmap
+
+1. Audit repository, fix paths, build and backend defects.
+2. Implement capability-aware power engine and AC/DC policies.
+3. Implement reliable profiles, verification and rollback.
+4. Redesign UI and add real monitoring.
+5. Implement opt-in automation and tray integration.
+6. Test permissions, AtlasOS compatibility, battery behavior, performance and recovery.
+7. Prepare release documentation and installation workflow.
+
+Create MASTER_TODO.md with 100 actionable tasks spanning these areas. Implement in dependency order, continue independent work when blocked, use existing skills and RTK where useful, and avoid unnecessary rewrites or repeated full-repo dumps. Use safe tests and restore temporary system changes. Track verified, partial, unverified and blocked work separately. Update README.md, MASTER_TODO.md, DEVELOPMENT_LOG.md and HANDOFF.md; commit and push coherent source checkpoints. Report exact branch, commit SHA, files, tests and remaining risks. Final executable release requires source review; temporary test builds are allowed.
+
+```cmd
+git add -A
+git commit -m "chore: ModeSwitch development checkpoint"
+git push origin repair/ui-backend-pass
+git log -1 --oneline
+```
