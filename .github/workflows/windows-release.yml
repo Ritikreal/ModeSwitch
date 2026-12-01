@@ -39,6 +39,16 @@ jobs:
           )
           & $csc @args @sources
           if ($LASTEXITCODE -ne 0 -or !(Test-Path 'dist\ModeSwitch.exe')) { throw "C# compilation failed" }
+      - name: Run non-destructive Windows smoke tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:exe '/out:dist\VerifyRelease.exe' '/reference:dist\ModeSwitch.exe' '/reference:System.dll' '/reference:System.Core.dll' '/reference:System.Windows.Forms.dll' '/reference:System.Web.Extensions.dll' 'tests\VerifyRelease.cs'
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke tests did not compile' }
+          & '.\dist\VerifyRelease.exe'
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke tests failed' }
+          Remove-Item 'dist\VerifyRelease.exe'
       - name: Validate portable distribution
         shell: pwsh
         run: |
