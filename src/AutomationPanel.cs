@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 
 namespace ModeSwitch {
-    public class AutomationPanel : Panel {
+    public class AutomationPanel : InvisibleScrollPanel {
         private Label lblAutoStatus;
         private Button btnPauseResume;
         private Button btnClearOverride;
@@ -158,6 +158,16 @@ namespace ModeSwitch {
                 Size = new Size(640, 120),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
+            lvRules.OwnerDraw = true;
+            lvRules.DrawColumnHeader += (sender, e) => {
+                using (var b = new SolidBrush(Theme.SurfaceAlt)) e.Graphics.FillRectangle(b, e.Bounds);
+                TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.FontBody, e.Bounds, Theme.TextPrimary, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            };
+            lvRules.DrawItem += (sender, e) => { if (lvRules.View != View.Details) e.DrawDefault = true; };
+            lvRules.DrawSubItem += (sender, e) => {
+                using (var b = new SolidBrush(e.Item.Selected ? Theme.AccentBg : Theme.SurfaceAlt)) e.Graphics.FillRectangle(b,e.Bounds);
+                TextRenderer.DrawText(e.Graphics,e.SubItem.Text,Theme.FontBody,e.Bounds,Theme.TextPrimary,TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            };
             lvRules.Columns.Add("State", 64);
             lvRules.Columns.Add("Label", 150);
             lvRules.Columns.Add("Process", 150);
@@ -167,7 +177,7 @@ namespace ModeSwitch {
 
             Label lblProc = Theme.CreateMutedLabel("Process (without .exe):");
             lblProc.Location = new Point(14, 168);
-            cmbProcessPick = new ComboBox {
+            cmbProcessPick = new ThemedComboBox {
                 DropDownStyle = ComboBoxStyle.DropDown,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Theme.SurfaceAlt,
