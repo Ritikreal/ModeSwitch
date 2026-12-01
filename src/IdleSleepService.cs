@@ -4,6 +4,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace ModeSwitch {
@@ -19,7 +20,7 @@ namespace ModeSwitch {
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
 
-        private readonly Timer _timer;
+        private readonly System.Windows.Forms.Timer _timer;
         private readonly Action<string> _notify;
         private bool _enabled;
         private bool _disposed;
@@ -29,7 +30,7 @@ namespace ModeSwitch {
 
         internal IdleSleepService(Action<string> notify) {
             _notify = notify;
-            _timer = new Timer();
+            _timer = new System.Windows.Forms.Timer();
             _timer.Interval = 1000;
             _timer.Tick += OnTick;
         }
@@ -52,7 +53,7 @@ namespace ModeSwitch {
         }
 
         private void OnTick(object sender, EventArgs e) {
-            if (_disposed || !_enabled || _attempted && _lastAttemptedInputTick == 0) return;
+            if (_disposed || !_enabled) return;
             LastInputInfo info = new LastInputInfo();
             info.cbSize = (uint)Marshal.SizeOf(typeof(LastInputInfo));
             if (!GetLastInputInfo(ref info)) return;
