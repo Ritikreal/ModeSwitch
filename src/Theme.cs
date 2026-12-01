@@ -29,6 +29,7 @@ namespace ModeSwitch {
             if (IsHandleCreated && (m.Msg == 0x0005 || m.Msg == 0x0047 || m.Msg == 0x0115 || m.Msg == 0x0114 || m.Msg == 0x020A))
                 ShowScrollBar(Handle, 3, false);
         }
+        internal void ScrollPage(int delta) { OnMouseWheel(new HandledMouseEventArgs(MouseButtons.None, 0, 0, 0, delta)); }
         protected override void OnMouseWheel(MouseEventArgs e) {
             if (!AutoScroll) { base.OnMouseWheel(e); return; }
             int lines = SystemInformation.MouseWheelScrollLines;
@@ -40,6 +41,37 @@ namespace ModeSwitch {
             AutoScrollPosition = new Point(-AutoScrollPosition.X, next);
             HandledMouseEventArgs handled = e as HandledMouseEventArgs;
             if (handled != null) handled.Handled = true;
+        }
+    }
+    public sealed class PageWheelFilter : IMessageFilter {
+        public bool PreFilterMessage(ref Message m) {
+            if (m.Msg != 0x020A) return false;
+            Control c = Control.FromHandle(m.HWnd);
+            if (c == null) return false;
+            Form form = c.FindForm();
+            if (!(form is MainForm)) return false;
+            Point p = Control.MousePosition;
+            Control hovered = form;
+            while (true) {
+                Control child = hovered.GetChildAtPoint(hovered.PointToClient(p), GetChildAtPointSkip.Invisible);
+                if (child == null) break;
+                hovered = child;
+            }
+            for (Control x = c; x != null; x = x.Parent) {
+                ComboBox combo = x as ComboBox;
+                if (combo != null && combo.DroppedDown) return false;
+            }
+            for (Control x = hovered; x != null; x = x.Parent) {
+                ComboBox combo = x as ComboBox;
+                if (combo != null && combo.DroppedDown) return false;
+                InvisibleScrollPanel panel = x as InvisibleScrollPanel;
+                if (panel != null && panel.AutoScroll) {
+                    int delta = unchecked((short)((m.WParam.ToInt64() >> 16) & 0xffff));
+                    panel.ScrollPage(delta);
+                    return true;
+                }
+            }
+            return false;
         }
     }
     public class ThemedComboBox : ComboBox {
