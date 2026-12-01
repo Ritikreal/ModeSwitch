@@ -5,6 +5,12 @@ using System.Windows.Forms;
 namespace ModeSwitch {
     public class InvisibleScrollPanel : Panel {
         private const int ScrollMask = 0x00300000;
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowScrollBar(IntPtr hwnd, int bar, bool show);
+        protected override void OnLayout(LayoutEventArgs e) {
+            base.OnLayout(e);
+            if (IsHandleCreated) ShowScrollBar(Handle, 3, false);
+        }
         public InvisibleScrollPanel() {
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
         }
@@ -17,7 +23,11 @@ namespace ModeSwitch {
                 int next = System.Runtime.InteropServices.Marshal.ReadInt32(m.LParam, 4);
                 System.Runtime.InteropServices.Marshal.WriteInt32(m.LParam, 4, next & ~ScrollMask);
             }
+            // Never let native non-client scrollbar painting expose a light track.
+            if (m.Msg == 0x0085 && IsHandleCreated) ShowScrollBar(Handle, 3, false);
             base.WndProc(ref m);
+            if (IsHandleCreated && (m.Msg == 0x0005 || m.Msg == 0x0047 || m.Msg == 0x0115 || m.Msg == 0x0114 || m.Msg == 0x020A))
+                ShowScrollBar(Handle, 3, false);
         }
         protected override void OnMouseWheel(MouseEventArgs e) {
             if (!AutoScroll) { base.OnMouseWheel(e); return; }
