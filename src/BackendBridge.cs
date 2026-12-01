@@ -40,7 +40,6 @@ namespace ModeSwitch {
                 PowerSourceProfileSettings srcSettings = def != null ? (pluggedIn ? def.ac : def.dc) : new PowerSourceProfileSettings();
                 if (srcSettings == null) srcSettings = new PowerSourceProfileSettings();
 
-                string resolvedPowerMode = ResolveEffectivePowerMode(cfg, srcSettings.powerMode, pluggedIn);
                 int targetHz = srcSettings.refreshRateHz;
                 if (srcSettings.powerMode == PowerPreferenceNames.Custom && cfg.customPowerPreference != null) {
                     int customHz = pluggedIn ? cfg.customPowerPreference.acRefreshRateHz : cfg.customPowerPreference.dcRefreshRateHz;
@@ -82,7 +81,7 @@ namespace ModeSwitch {
 
                 int curW, curH, curHz;
                 NativeSystem.GetCurrentDisplayMode(out curW, out curH, out curHz);
-                string activeOverlay = NativeSystem.MapOverlayToLabel(NativeSystem.GetActiveOverlayGuid());
+                string activeOverlay = NativeSystem.GetEffectivePowerModeLabel();
 
                 ConfigStore.Log("Bridge", "Verified switch -> Profile=" + updated.activeProfile + ", Source=" + powerSource + ", Power=" + activeOverlay + ", Display=" + curHz + "Hz.");
 
@@ -130,7 +129,7 @@ namespace ModeSwitch {
                 cfg.activePowerPreference = norm;
                 ConfigStore.SaveConfig(cfg, false, null);
 
-                string verified = NativeSystem.MapOverlayToLabel(NativeSystem.GetActiveOverlayGuid());
+                string verified = NativeSystem.GetEffectivePowerModeLabel();
                 ConfigStore.Log("Bridge", "Independent power preference set to " + norm + " (effective: " + verified + ").");
                 return new SwitchResult {
                     Success = true,
