@@ -233,7 +233,10 @@ function Apply-Profile {
         [switch]$Quiet
     )
 
-    [void](Capture-BaselineSnapshotIfMissing)
+    if (-not (Capture-BaselineSnapshotIfMissing)) {
+        Write-EngineLog 'FAILED: cannot capture original baseline; refusing potentially irreversible profile changes.'
+        return $false
+    }
 
     $current = Get-CurrentProfile
     $resolvedSource = if ($PowerSource -eq 'Auto') { [ModeSwitchNativePS]::GetPowerSource() } else { $PowerSource }
