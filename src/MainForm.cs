@@ -15,6 +15,7 @@ namespace ModeSwitch {
         private Label _compactRam;
         private Label _compactBattery;
         private ProgressBar _compactRamBar;
+        private MemoryHistoryGraph _memoryGraph;
         private System.Windows.Forms.Timer _awakeTimer;
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
         private static extern uint SetThreadExecutionState(uint flags);
@@ -107,6 +108,14 @@ namespace ModeSwitch {
             ForeColor = Theme.TextPrimary;
             Font = Theme.FontBody;
             DoubleBuffered = true;
+            KeyPreview = true;
+            KeyDown += async (sender, e) => {
+                if (!e.Control || !e.Shift || e.Alt) return;
+                string profile = e.KeyCode == Keys.D1 ? ProfileNames.Everyday : e.KeyCode == Keys.D2 ? ProfileNames.Gaming : e.KeyCode == Keys.D3 ? ProfileNames.Development : e.KeyCode == Keys.D4 ? ProfileNames.Custom : null;
+                if (profile == null) return;
+                e.SuppressKeyPress = true;
+                await SwitchProfileAsync(profile, false);
+            };
 
             string iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "everyday.ico");
             if (File.Exists(iconPath)) {
@@ -362,7 +371,7 @@ namespace ModeSwitch {
 
             Panel memory = Theme.CreateCardPanel();
             memory.Dock = DockStyle.Top;
-            memory.Height = 190;
+            memory.Height = 252;
             _compactRam = Theme.CreateMutedLabel("RAM usage · waiting for metrics");
             _compactRam.Location = new Point(14, 10);
             _compactRam.AutoSize = true;
@@ -391,6 +400,8 @@ namespace ModeSwitch {
             memory.Controls.Add(_memoryPolicy);
             _memoryInterval = CreateMemorySetting(memory, "Interval (min)", 14, new object[] { 5, 10, 15, 30, 60, 120 }, "MemoryInterval", 15);
             _memoryThreshold = CreateMemorySetting(memory, "RAM threshold (%)", 195, new object[] { 70, 75, 80, 85, 90, 95 }, "MemoryThreshold", 80);
+            _memoryGraph = new MemoryHistoryGraph { Location = new Point(14, 184), Size = new Size(361, 52) };
+            memory.Controls.Add(_memoryGraph);
             layout.Controls.Add(memory);
             container.Controls.Add(layout);
             return container;
@@ -904,6 +915,7 @@ namespace ModeSwitch {
             if (IsDisposed || m == null) return;
             _lastMetrics = m;
             if (_compactRam != null) _compactRam.Text = string.Format("RAM: {0:0}% · {1:N0} / {2:N0} MB", m.RamPercent, m.RamUsedMb, m.RamTotalMb);
+            if (_memoryGraph != null && m.RamTotalMb > 0) _memoryGraph.AddSample(m.RamPercent);
             if (_compactRamBar != null) _compactRamBar.Value = (int)Math.Max(0, Math.Min(100, m.RamPercent));
             if (_compactBattery != null) {
                 _compactBattery.Visible = m.HasBattery;
