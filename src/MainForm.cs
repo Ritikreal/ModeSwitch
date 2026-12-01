@@ -12,6 +12,11 @@ namespace ModeSwitch {
         private AutomationService _automation;
         private IdleSleepService _idleSleep;
         private SystemMetrics _lastMetrics;
+        private Label _compactRam;
+        private ComboBox _memoryPolicy;
+        private bool _memoryBusy;
+        private DateTime _lastMemoryAttempt = DateTime.UtcNow;
+        private Button _compactClean;
 
         private Label lblHeaderSummary;
         private Button btnRestorePrev;
@@ -217,7 +222,7 @@ namespace ModeSwitch {
                 }
             }
             _detailedSize = Size;
-            _compactSize = new Size((int)(720 * _uiScale), (int)(440 * _uiScale));
+            _compactSize = new Size((int)(720 * _uiScale), (int)(570 * _uiScale));
             LayoutHeader();
         }
 
@@ -349,6 +354,26 @@ namespace ModeSwitch {
             layout.Controls.Add(hzBox);
             _displaySection = hzBox;
 
+            Panel memory = Theme.CreateCardPanel();
+            memory.Dock = DockStyle.Top;
+            memory.Height = 105;
+            _compactRam = Theme.CreateMutedLabel("RAM usage · waiting for metrics");
+            _compactRam.Location = new Point(14, 10);
+            _compactRam.AutoSize = true;
+            memory.Controls.Add(_compactRam);
+            _compactClean = Theme.CreateButton("Clean memory", true);
+            _compactClean.Location = new Point(14, 40);
+            _compactClean.Size = new Size(145, 32);
+            _compactClean.Click += async (sender, e) => await CleanCompactMemoryAsync();
+            memory.Controls.Add(_compactClean);
+            _memoryPolicy = Theme.CreateComboBox();
+            _memoryPolicy.Items.AddRange(new object[] { "Manual only", "Every 15 minutes", "Every 30 minutes", "Every 60 minutes", "RAM above 80%", "RAM above 90%" });
+            _memoryPolicy.SelectedIndex = 0;
+            _memoryPolicy.Location = new Point(175, 40);
+            _memoryPolicy.Size = new Size(200, 30);
+            _memoryPolicy.SelectedIndexChanged += (sender, e) => { _lastMemoryAttempt = DateTime.UtcNow; };
+            memory.Controls.Add(_memoryPolicy);
+            layout.Controls.Add(memory);
             container.Controls.Add(layout);
             return container;
         }
@@ -791,9 +816,34 @@ namespace ModeSwitch {
             SetFooterStatus("AUTO-SWITCHED -> " + profileName.ToUpperInvariant() + " (" + reason + ")", Theme.AccentBright);
         }
 
+        private async Task CleanCompactMemoryAsync() {
+            if (_memoryBusy) return;
+            _memoryBusy = true;
+            _lastMemoryAttempt = DateTime.UtcNow;
+            _compactClean.Enabled = false;
+            try {
+                MemoryCleanupResult result = await Task.Run(() => MemoryCleaner.Clean(MemoryCleanupAreas.LowPriorityStandby));
+                if (!IsDisposed) SetFooterStatus(result.Message, result.Success ? Theme.AccentBright : Theme.Warning);
+            } catch (Exception ex) {
+                if (!IsDisposed) SetFooterStatus(ex.Message, Theme.Warning);
+            } finally {
+                _memoryBusy = false;
+                if (!IsDisposed) _compactClean.Enabled = true;
+            }
+        }
+
         private void OnMetricsUpdated(SystemMetrics m) {
             if (IsDisposed || m == null) return;
             _lastMetrics = m;
+            if (_compactRam != null) _compactRam.Text = string.Format("RAM: {0:0}% · {1:N0} / {2:N0} MB", m.RamPercent, m.RamUsedMb, m.RamTotalMb);
+            if (_memoryPolicy != null && !_memoryBusy && m.RamTotalMb > 0) {
+                int policy = _memoryPolicy.SelectedIndex;
+                double elapsed = (DateTime.UtcNow - _lastMemoryAttempt).TotalMinutes;
+                bool due = (policy == 1 && elapsed >= 15) || (policy == 2 && elapsed >= 30) ||
+                    (policy == 3 && elapsed >= 60) || (policy == 4 && elapsed >= 15 && m.RamPercent >= 80) ||
+                    (policy == 5 && elapsed >= 15 && m.RamPercent >= 90);
+                if (due) { var pending = CleanCompactMemoryAsync(); }
+            }
             if (_idleSleep != null) _idleSleep.Configure(ConfigStore.LoadConfig(), m.IsPluggedIn);
             string powerSrc = m.IsPluggedIn ? "Plugged in" : (m.HasBattery && m.BatteryPercent >= 0 ? m.BatteryPercent + "% Battery" : "DC");
             lblHeaderSummary.Text = string.Format("{0}   ·   {1}   ·   {2}x{3} @ {4} Hz",
