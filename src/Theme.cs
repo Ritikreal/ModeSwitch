@@ -4,12 +4,32 @@ using System.Windows.Forms;
 
 namespace ModeSwitch {
     public class InvisibleScrollPanel : Panel {
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool ShowScrollBar(IntPtr hwnd, int bar, bool show);
+        private const int ScrollMask = 0x00300000;
+        public InvisibleScrollPanel() {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+        }
+        protected override CreateParams CreateParams {
+            get { CreateParams cp = base.CreateParams; cp.Style &= ~ScrollMask; return cp; }
+        }
         protected override void WndProc(ref Message m) {
+            // Strip native scrollbar styles before Windows can paint them.
+            if (m.Msg == 0x007C && m.WParam.ToInt64() == -16 && m.LParam != IntPtr.Zero) {
+                int next = System.Runtime.InteropServices.Marshal.ReadInt32(m.LParam, 4);
+                System.Runtime.InteropServices.Marshal.WriteInt32(m.LParam, 4, next & ~ScrollMask);
+            }
             base.WndProc(ref m);
-            if (m.Msg == 0x0005 || m.Msg == 0x0085 || m.Msg == 0x0047 || m.Msg == 0x0115 || m.Msg == 0x020A || m.Msg == 0x000F)
-                if (IsHandleCreated) ShowScrollBar(Handle, 3, false);
+        }
+        protected override void OnMouseWheel(MouseEventArgs e) {
+            if (!AutoScroll) { base.OnMouseWheel(e); return; }
+            int lines = SystemInformation.MouseWheelScrollLines;
+            if (lines == 0) return;
+            int step = lines < 0 ? ClientSize.Height : lines * Math.Max(12, Font.Height);
+            int current = -AutoScrollPosition.Y;
+            int max = Math.Max(0, DisplayRectangle.Height - ClientSize.Height);
+            int next = Math.Max(0, Math.Min(max, current - (int)(e.Delta / 120.0 * step)));
+            AutoScrollPosition = new Point(-AutoScrollPosition.X, next);
+            HandledMouseEventArgs handled = e as HandledMouseEventArgs;
+            if (handled != null) handled.Handled = true;
         }
     }
     public class ThemedComboBox : ComboBox {
