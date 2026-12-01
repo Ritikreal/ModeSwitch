@@ -340,7 +340,17 @@ function Set-ModeSwitchPowerMode {
         }
     }
     if ($schemes -notcontains $targetPlan.ToLowerInvariant()) {
-        $targetPlan = [ModeSwitchNativePS]::SchemeBalanced.ToString()
+        $balanced = [ModeSwitchNativePS]::SchemeBalanced.ToString()
+        if ($schemes -contains $balanced.ToLowerInvariant()) {
+            $targetPlan = $balanced
+        } else {
+            $active = [ModeSwitchNativePS]::GetActiveSchemeGuid()
+            if ($schemes -contains $active.ToLowerInvariant()) {
+                Write-Verbose "Requested plan not installed. Preserving the current valid scheme: $active"
+                return 'Balanced'
+            }
+            throw 'No supported power scheme could be identified; refusing to change power mode.'
+        }
     }
     & powercfg.exe /setactive $targetPlan | Out-Null
     if ($LASTEXITCODE -ne 0) {
