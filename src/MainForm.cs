@@ -45,6 +45,13 @@ namespace ModeSwitch {
         private Size _compactSize, _detailedSize;
         private float _uiScale = 1f;
         private Bitmap _wallpaper;
+        private Panel _header;
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+        protected override void OnHandleCreated(EventArgs e) {
+            base.OnHandleCreated(e);
+            try { int dark = Theme.IsLight ? 0 : 1; DwmSetWindowAttribute(Handle, 20, ref dark, 4); } catch { }
+        }
         private ComboBox _appearance;
         private static string ReadAppearance() {
             try { return Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "Appearance", "Follow Windows")); } catch { return "Follow Windows"; }
@@ -105,9 +112,9 @@ namespace ModeSwitch {
             _shell = root;
 
             // Header
-            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
-            Label eyebrow = new Label { Text = "MODESWITCH  /  GRAPHITE PRO", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
-            Label title = new Label { Text = "System control", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
+            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
+            Label eyebrow = new Label { Text = "MODESWITCH", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
+            Label title = new Label { Text = "Your workspace", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
             lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 48), Size = new Size(440, 24), AutoEllipsis = true };
 
             btnRestorePrev = Theme.CreateButton("Restore previous", false);
@@ -125,23 +132,12 @@ namespace ModeSwitch {
                 else _automation.SetPaused(!snap.IsPaused);
             };
 
-            header.Resize += (s, e) => {
-                btnQuickAuto.Left = header.ClientSize.Width - btnQuickAuto.Width;
-                btnQuickAuto.Top = 14;
-                btnRestorePrev.Left = btnQuickAuto.Left - btnRestorePrev.Width - 8;
-                btnRestorePrev.Top = 14;
-            };
             _viewToggle = Theme.CreateButton("Detailed view", false);
             _viewToggle.Size = new Size(138, 36);
             _viewToggle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _viewToggle.Click += (s, e) => SetDetailedView(!_detailed);
-            header.Resize += (s, e) => {
-                _viewToggle.Left = header.ClientSize.Width - _viewToggle.Width;
-                _viewToggle.Top = 0;
-                btnQuickAuto.Top = (int)(40 * _uiScale);
-                btnRestorePrev.Top = btnQuickAuto.Top;
-            };
             header.Controls.AddRange(new Control[] { eyebrow, title, lblHeaderSummary, btnRestorePrev, btnQuickAuto, _viewToggle });
+            _header = header;
             root.Controls.Add(header, 0, 0);
             _appearance = Theme.CreateComboBox();
             _appearance.Items.AddRange(new object[] { "Follow Windows", "Dark", "Light" });
@@ -157,13 +153,11 @@ namespace ModeSwitch {
                 } catch (Exception ex) { MessageBox.Show(ex.Message, "Appearance"); }
             };
             header.Controls.Add(_appearance);
-            header.Resize += (s, e) => {
-                _appearance.Left = Math.Max(0, _viewToggle.Left - _appearance.Width - (int)(8 * _uiScale));
-                _appearance.Top = 0;
-            };
+            header.Resize += (sender, args) => LayoutHeader();
+
 
             // Segmented Tab Strip
-            Panel tabStrip = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(0, 4, 0, 6) };
+            Panel tabStrip = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, Padding = new Padding(0, 4, 0, 6) };
             FlowLayoutPanel tabFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, WrapContents = false };
             tabProfiles = CreateNavButton("Profiles");
             tabDashboard = CreateNavButton("Dashboard");
@@ -179,17 +173,18 @@ namespace ModeSwitch {
             _navFlow = tabFlow;
 
             // Content Host
-            contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+            contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
             pageProfiles = BuildProfilesPage();
             contentHost.Controls.Add(pageProfiles);
-            _workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent, Margin = new Padding(0) };
+            _workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Canvas, Margin = new Padding(0) };
             _workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
             _workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             _workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             _workspace.Controls.Add(_navigation, 0, 0);
             _workspace.Controls.Add(contentHost, 1, 0);
             _navFlow.FlowDirection = FlowDirection.TopDown;
-            _navFlow.BackColor = Color.Transparent;
+            _navFlow.AutoScroll = true;
+            _navFlow.BackColor = Theme.Canvas;
             root.Controls.Add(_workspace, 0, 2);
 
             // Footer Status Bar
@@ -216,19 +211,37 @@ namespace ModeSwitch {
                 }
             }
             _detailedSize = Size;
-            _compactSize = new Size((int)(760 * _uiScale), (int)(400 * _uiScale));
+            _compactSize = new Size((int)(760 * _uiScale), (int)(440 * _uiScale));
+            LayoutHeader();
+        }
+
+        private void LayoutHeader() {
+            if (_header == null || _appearance == null) return;
+            int gap = (int)(8 * _uiScale);
+            int right = _header.ClientSize.Width;
+            _viewToggle.SetBounds(Math.Max(0,right-_viewToggle.Width),0,_viewToggle.Width,_viewToggle.Height);
+            _appearance.Location = new Point(Math.Max(0,_viewToggle.Left-_appearance.Width-gap),0);
+            btnQuickAuto.Location = new Point(Math.Max(0,right-btnQuickAuto.Width),_viewToggle.Height+gap);
+            btnRestorePrev.Location = new Point(Math.Max(0,btnQuickAuto.Left-btnRestorePrev.Width-gap),btnQuickAuto.Top);
         }
 
         private void SetDetailedView(bool detailed) {
             if (_shell == null) return;
             SuspendLayout();
+            _shell.SuspendLayout();
+            _workspace.SuspendLayout();
+            contentHost.SuspendLayout();
             try {
                 if (_detailed && !detailed && WindowState == FormWindowState.Normal) _detailedSize = Size;
                 _detailed = detailed;
                 WindowState = FormWindowState.Normal;
                 _navigation.Visible = detailed;
                 _shell.RowStyles[1].Height = 0;
+                _workspace.ColumnStyles[0].SizeType = SizeType.Absolute;
                 _workspace.ColumnStyles[0].Width = detailed ? 160 * _uiScale : 0;
+                _workspace.SetColumnSpan(contentHost, 1);
+                _workspace.SetColumn(contentHost, detailed ? 1 : 0);
+                if (!detailed) _workspace.SetColumnSpan(contentHost, 2);
                 _shell.RowStyles[0].Height = (detailed ? 100 : 78) * _uiScale;
                 _powerSection.Visible = detailed;
                 _displaySection.Visible = detailed;
@@ -241,7 +254,15 @@ namespace ModeSwitch {
                 Size desired = detailed ? _detailedSize : _compactSize;
                 Size = new Size(Math.Min(work.Width, desired.Width), Math.Min(work.Height, desired.Height));
                 SelectTab(detailed ? "Dashboard" : "Profiles");
-            } finally { ResumeLayout(true); }
+            } finally {
+                contentHost.ResumeLayout(true);
+                _workspace.ResumeLayout(true);
+                _shell.ResumeLayout(true);
+                ResumeLayout(true);
+                LayoutHeader();
+                Invalidate(true);
+                Update();
+            }
         }
 
         private void ApplyWallpaper() {
@@ -259,8 +280,8 @@ namespace ModeSwitch {
                         using (SolidBrush tint = new SolidBrush(Color.FromArgb(Theme.IsLight ? 218 : 190, Theme.Canvas))) g.FillRectangle(tint, 0, 0, w, h);
                     }
                 }
-                _shell.BackgroundImage = _wallpaper;
-                _shell.BackgroundImageLayout = ImageLayout.Stretch;
+                _header.BackgroundImage = _wallpaper;
+                _header.BackgroundImageLayout = ImageLayout.Stretch;
             } catch { }
         }
 
@@ -273,14 +294,14 @@ namespace ModeSwitch {
         }
 
         private Panel BuildProfilesPage() {
-            Panel container = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, AutoScroll = true };
+            Panel container = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas, AutoScroll = true };
 
             TableLayoutPanel layout = new TableLayoutPanel {
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
-                BackColor = Color.Transparent
+                BackColor = Theme.Canvas
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
 
@@ -294,7 +315,7 @@ namespace ModeSwitch {
             layout.Controls.Add(section);
             TableLayoutPanel profileGrid = new TableLayoutPanel {
                 Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 2, RowCount = 2, Margin = new Padding(0), BackColor = Color.Transparent
+                ColumnCount = 2, RowCount = 2, Margin = new Padding(0), BackColor = Theme.Canvas
             };
             profileGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             profileGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
@@ -314,7 +335,7 @@ namespace ModeSwitch {
             Label lblPow = new Label { Text = "INDEPENDENT POWER PREFERENCE", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(14, 10), AutoSize = true };
             powerBox.Controls.Add(lblPow);
 
-            FlowLayoutPanel powFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 44), BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            FlowLayoutPanel powFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 44), BackColor = Theme.Canvas, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             btnPowEfficiency = CreateQuickChip("Battery Saver", () => SwitchPowerPreferenceAsync(PowerPreferenceNames.BatterySaver));
             btnPowBalanced = CreateQuickChip("Balanced", () => SwitchPowerPreferenceAsync(PowerPreferenceNames.Balanced));
             btnPowPerf = CreateQuickChip("Performance", () => SwitchPowerPreferenceAsync(PowerPreferenceNames.Performance));
@@ -332,7 +353,7 @@ namespace ModeSwitch {
             Label lblHz = new Label { Text = "DISPLAY REFRESH RATE", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(14, 10), AutoSize = true };
             hzBox.Controls.Add(lblHz);
 
-            hzFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 44), BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            hzFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 44), BackColor = Theme.Canvas, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             hzBox.Controls.Add(hzFlow);
             layout.Controls.Add(hzBox);
             _displaySection = hzBox;
@@ -401,6 +422,8 @@ namespace ModeSwitch {
             if (pageAutomation != null) pageAutomation.Visible = tabName == "Automation";
             if (pageSettings != null) pageSettings.Visible = tabName == "Settings";
 
+            Control selected = tabName == "Profiles" ? (Control)pageProfiles : tabName == "Dashboard" ? (Control)pageDashboard : tabName == "Automation" ? (Control)pageAutomation : pageSettings;
+            if (selected != null) { selected.Dock = DockStyle.Fill; selected.BringToFront(); selected.Invalidate(true); }
             StyleNavButton(tabProfiles, tabName == "Profiles");
             StyleNavButton(tabDashboard, tabName == "Dashboard");
             StyleNavButton(tabAutomation, tabName == "Automation");
@@ -562,7 +585,7 @@ namespace ModeSwitch {
             }
             if (trayMenu != null) trayMenu.Dispose();
             if (currentIcon != null) currentIcon.Dispose();
-            if (_wallpaper != null) { _shell.BackgroundImage = null; _wallpaper.Dispose(); }
+            if (_wallpaper != null) { _header.BackgroundImage = null; _wallpaper.Dispose(); }
             base.OnFormClosing(e);
         }
 
