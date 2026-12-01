@@ -57,7 +57,7 @@ namespace ModeSwitch {
 
         private void InitializeComponent() {
             Text = "ModeSwitch";
-            Size = new Size(940, 720);
+            Size = new Size(940, 640);
             MinimumSize = new Size(760, 560);
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleDimensions = new SizeF(96F, 96F);
@@ -80,7 +80,7 @@ namespace ModeSwitch {
                 Padding = new Padding(20, 16, 20, 14)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 96f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 86f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));
@@ -90,15 +90,15 @@ namespace ModeSwitch {
             Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
             Label eyebrow = new Label { Text = "MODESWITCH  /  GRAPHITE PRO", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
             Label title = new Label { Text = "System control", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
-            lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 62), Size = new Size(440, 20) };
+            lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 62), Size = new Size(440, 24), AutoEllipsis = true };
 
             btnRestorePrev = Theme.CreateButton("Restore previous", false);
-            btnRestorePrev.Size = new Size(130, 30);
+            btnRestorePrev.Size = new Size(138, 36);
             btnRestorePrev.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnRestorePrev.Click += async (s, e) => await RestorePreviousAsync();
 
             btnQuickAuto = Theme.CreateButton("Auto: Active", false);
-            btnQuickAuto.Size = new Size(112, 30);
+            btnQuickAuto.Size = new Size(128, 36);
             btnQuickAuto.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnQuickAuto.Click += (s, e) => {
                 if (_automation == null) return;
@@ -156,7 +156,7 @@ namespace ModeSwitch {
 
         private Button CreateNavButton(string text) {
             Button b = Theme.CreateButton(text, false);
-            b.Width = 108;
+            b.Width = 122;
             b.Height = 36;
             b.Margin = new Padding(0, 0, 8, 0);
             return b;
@@ -199,7 +199,7 @@ namespace ModeSwitch {
             // Independent Power Mode Quick Bar
             Panel powerBox = Theme.CreateCardPanel();
             powerBox.Dock = DockStyle.Top;
-            powerBox.Height = 90;
+            powerBox.Height = 82;
             powerBox.Margin = new Padding(0, 6, 0, 6);
             Label lblPow = new Label { Text = "INDEPENDENT POWER PREFERENCE", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(14, 10), AutoSize = true };
             powerBox.Controls.Add(lblPow);
@@ -216,7 +216,7 @@ namespace ModeSwitch {
             // Display Refresh Rate Quick Bar
             Panel hzBox = Theme.CreateCardPanel();
             hzBox.Dock = DockStyle.Top;
-            hzBox.Height = 90;
+            hzBox.Height = 82;
             hzBox.Margin = new Padding(0, 2, 0, 8);
             Label lblHz = new Label { Text = "DISPLAY REFRESH RATE", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(14, 10), AutoSize = true };
             hzBox.Controls.Add(lblHz);
@@ -236,7 +236,7 @@ namespace ModeSwitch {
                 Subtitle = subtitle,
                 IconSymbol = key == "Everyday" ? "EV" : (key == "Gaming" ? "GM" : (key == "Development" ? "DV" : "CS")),
                 Dock = DockStyle.Top,
-                Height = 174,
+                Height = 108,
                 Margin = new Padding(0, 0, 8, 10),
                 AccessibleName = title,
                 AccessibleDescription = subtitle,
