@@ -10,6 +10,7 @@ namespace ModeSwitch {
         private readonly bool _startMinimized;
         private HardwareCapabilities _caps = new HardwareCapabilities();
         private AutomationService _automation;
+        private IdleSleepService _idleSleep;
         private SystemMetrics _lastMetrics;
 
         private Label lblHeaderSummary;
@@ -71,6 +72,13 @@ namespace ModeSwitch {
                 OnAutomationSwitchedProfile,
                 OnMetricsUpdated);
 
+            _idleSleep = new IdleSleepService(message => {
+                if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => SetFooterStatus(message, Theme.Warning)));
+            });
+            _idleSleep.SetUiRestart(() => {
+                if (!IsDisposed && IsHandleCreated)
+                    BeginInvoke(new Action(() => _idleSleep.RestartAfterAttempt()));
+            });
             BuildAuxiliaryTabs();
             SelectTab("Profiles");
             SetDetailedView(false);
@@ -561,6 +569,7 @@ namespace ModeSwitch {
                 HideToTray();
                 return;
             }
+            if (_idleSleep != null) _idleSleep.Dispose();
             if (_automation != null) _automation.Dispose();
             if (trayIcon != null) {
                 trayIcon.Visible = false;
@@ -575,6 +584,7 @@ namespace ModeSwitch {
         private void RefreshUiFromConfig() {
             AppConfig cfg = ConfigStore.LoadConfig();
             _minimizeToTray = cfg.minimizeToTray;
+            if (_idleSleep != null) _idleSleep.Configure(cfg, NativeSystem.IsPluggedIn());
 
             string active = cfg.activeProfile ?? ProfileNames.Everyday;
             cardEveryday.IsActive = active == ProfileNames.Everyday;
@@ -679,6 +689,10 @@ namespace ModeSwitch {
                 }
             }
 
+            if (string.Equals(BackendBridge.GetActiveProfile(), profileName, StringComparison.OrdinalIgnoreCase)) {
+                SetFooterStatus(profileName + " is already selected.", Theme.AccentBright);
+                return;
+            }
             SetSwitchingState(true, "Applying " + profileName + "...");
             SwitchResult result = await BackendBridge.SwitchProfileAsync(profileName, closeOptionalApps, fromAutomation ? "Automation" : "Manual");
             SetSwitchingState(false, null);
@@ -780,6 +794,7 @@ namespace ModeSwitch {
         private void OnMetricsUpdated(SystemMetrics m) {
             if (IsDisposed || m == null) return;
             _lastMetrics = m;
+            if (_idleSleep != null) _idleSleep.Configure(ConfigStore.LoadConfig(), m.IsPluggedIn);
             string powerSrc = m.IsPluggedIn ? "Plugged in" : (m.HasBattery && m.BatteryPercent >= 0 ? m.BatteryPercent + "% Battery" : "DC");
             lblHeaderSummary.Text = string.Format("{0}   ·   {1}   ·   {2}x{3} @ {4} Hz",
                 powerSrc,
