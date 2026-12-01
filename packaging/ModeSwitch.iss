@@ -21,7 +21,10 @@ OutputBaseFilename=ModeSwitch-v0.9.0-beta.3-Setup
 Source: "..\dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "config.json"
 Source: "..\dist\config.json"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 #ifndef Portable
+[Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 [Icons]
+Name: "{userdesktop}\ModeSwitch"; Filename: "{app}\ModeSwitch.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{userprograms}\ModeSwitch"; Filename: "{app}\ModeSwitch.exe"; WorkingDir: "{app}"
 #endif
 [Run]
