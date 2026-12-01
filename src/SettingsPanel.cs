@@ -11,6 +11,7 @@ namespace ModeSwitch {
         private ComboBox cmbAcPower, cmbDcPower;
         private ComboBox cmbAcHz, cmbDcHz;
         private ComboBox cmbAcNotif, cmbDcNotif;
+        private ComboBox cmbAcSleep, cmbDcSleep;
         private CheckBox chkAcGameMode, chkDcGameMode;
         private CheckBox chkAcSuppressDvr, chkDcSuppressDvr;
 
@@ -58,7 +59,7 @@ namespace ModeSwitch {
             // 1. Per-Profile AC / DC Editor Card
             Panel profCard = Theme.CreateCardPanel();
             profCard.Dock = DockStyle.Top;
-            profCard.Height = 250;
+            profCard.Height = 290;
             profCard.Margin = new Padding(0, 0, 0, 10);
 
             Label pTitle = Theme.CreateSectionTitle("Profile AC / DC Configuration");
@@ -81,8 +82,9 @@ namespace ModeSwitch {
             cmbAcPower = AddLabeledCombo(profCard, "Power Mode:", 14, 68, new object[] { "BatterySaver", "Balanced", "Performance", "Custom" });
             cmbAcHz = AddHzCombo(profCard, "Refresh Rate:", 14, 98);
             cmbAcNotif = AddLabeledCombo(profCard, "Notifications:", 14, 128, new object[] { "Normal", "FocusAssist" });
-            chkAcGameMode = new CheckBox { Text = "Enable Windows Game Mode", ForeColor = Theme.TextPrimary, Location = new Point(14, 160), AutoSize = true };
-            chkAcSuppressDvr = new CheckBox { Text = "Suppress GameDVR capture", ForeColor = Theme.TextPrimary, Location = new Point(14, 184), AutoSize = true };
+            cmbAcSleep = AddSleepCombo(profCard, 14, 158);
+            chkAcGameMode = new CheckBox { Text = "Enable Windows Game Mode", ForeColor = Theme.TextPrimary, Location = new Point(14, 193), AutoSize = true };
+            chkAcSuppressDvr = new CheckBox { Text = "Suppress GameDVR capture", ForeColor = Theme.TextPrimary, Location = new Point(14, 217), AutoSize = true };
             profCard.Controls.Add(chkAcGameMode);
             profCard.Controls.Add(chkAcSuppressDvr);
 
@@ -92,14 +94,15 @@ namespace ModeSwitch {
             cmbDcPower = AddLabeledCombo(profCard, "Power Mode:", 336, 68, new object[] { "BatterySaver", "Balanced", "Performance", "Custom" });
             cmbDcHz = AddHzCombo(profCard, "Refresh Rate:", 336, 98);
             cmbDcNotif = AddLabeledCombo(profCard, "Notifications:", 336, 128, new object[] { "Normal", "FocusAssist" });
-            chkDcGameMode = new CheckBox { Text = "Enable Windows Game Mode", ForeColor = Theme.TextPrimary, Location = new Point(336, 160), AutoSize = true };
-            chkDcSuppressDvr = new CheckBox { Text = "Suppress GameDVR capture", ForeColor = Theme.TextPrimary, Location = new Point(336, 184), AutoSize = true };
+            cmbDcSleep = AddSleepCombo(profCard, 336, 158);
+            chkDcGameMode = new CheckBox { Text = "Enable Windows Game Mode", ForeColor = Theme.TextPrimary, Location = new Point(336, 193), AutoSize = true };
+            chkDcSuppressDvr = new CheckBox { Text = "Suppress GameDVR capture", ForeColor = Theme.TextPrimary, Location = new Point(336, 217), AutoSize = true };
             profCard.Controls.Add(chkDcGameMode);
             profCard.Controls.Add(chkDcSuppressDvr);
 
             Button btnSaveProfile = Theme.CreateButton("Save Profile Settings", true);
             btnSaveProfile.Size = new Size(176, 30);
-            btnSaveProfile.Location = new Point(14, 212);
+            btnSaveProfile.Location = new Point(14, 249);
             btnSaveProfile.Click += (s, e) => SaveSelectedProfileFields();
             profCard.Controls.Add(btnSaveProfile);
             root.Controls.Add(profCard);
@@ -222,6 +225,42 @@ namespace ModeSwitch {
             return cb;
         }
 
+        private ComboBox AddSleepCombo(Panel parent, int x, int y) {
+            Label label = new Label {
+                Text = "Sleep after:",
+                ForeColor = Theme.TextSecondary,
+                Location = new Point(x, y + 4),
+                AutoSize = true
+            };
+            ComboBox combo = Theme.CreateComboBox();
+            combo.Items.AddRange(new object[] {
+                "Keep current", "Never", "1 minute", "5 minutes", "15 minutes",
+                "30 minutes", "60 minutes", "120 minutes"
+            });
+            combo.Location = new Point(x + 112, y);
+            combo.Size = new Size(165, 26);
+            parent.Controls.Add(label);
+            parent.Controls.Add(combo);
+            return combo;
+        }
+
+        private static void SelectSleep(ComboBox combo, int? minutes) {
+            string value = !minutes.HasValue ? "Keep current" :
+                minutes.Value == 0 ? "Never" : minutes.Value + (minutes.Value == 1 ? " minute" : " minutes");
+            if (!combo.Items.Contains(value) && minutes.HasValue) combo.Items.Add(value);
+            combo.SelectedItem = value;
+        }
+
+        private static int? ParseSleep(ComboBox combo) {
+            string selected = Convert.ToString(combo.SelectedItem);
+            if (string.IsNullOrEmpty(selected) || selected == "Keep current") return null;
+            if (selected == "Never") return 0;
+            string first = selected.Split(' ')[0];
+            int minutes;
+            if (!int.TryParse(first, out minutes) || minutes < 0 || minutes > 1440) return null;
+            return minutes;
+        }
+
         private ComboBox AddHzCombo(Panel parent, string labelText, int x, int y) {
             Label lbl = new Label { Text = labelText, ForeColor = Theme.TextSecondary, Location = new Point(x, y + 4), AutoSize = true };
             ComboBox cb = Theme.CreateComboBox();
@@ -300,7 +339,9 @@ namespace ModeSwitch {
             cmbAcPower.SelectedItem = PowerPreferenceNames.Normalize(ac.powerMode);
             cmbDcPower.SelectedItem = PowerPreferenceNames.Normalize(dc.powerMode);
             SelectHz(cmbAcHz, ac.refreshRateHz);
+            SelectSleep(cmbAcSleep, ac.sleepAfterMinutes);
             SelectHz(cmbDcHz, dc.refreshRateHz);
+            SelectSleep(cmbDcSleep, dc.sleepAfterMinutes);
             cmbAcNotif.SelectedItem = ac.notifications == "FocusAssist" ? "FocusAssist" : "Normal";
             cmbDcNotif.SelectedItem = dc.notifications == "FocusAssist" ? "FocusAssist" : "Normal";
             chkAcGameMode.Checked = ac.gameMode != 0;
@@ -317,6 +358,7 @@ namespace ModeSwitch {
             def.ac = new PowerSourceProfileSettings {
                 powerMode = cmbAcPower.SelectedItem != null ? cmbAcPower.SelectedItem.ToString() : PowerPreferenceNames.Balanced,
                 refreshRateHz = ParseHz(cmbAcHz),
+                sleepAfterMinutes = ParseSleep(cmbAcSleep),
                 notifications = cmbAcNotif.SelectedItem != null ? cmbAcNotif.SelectedItem.ToString() : "Normal",
                 gameMode = chkAcGameMode.Checked ? 1 : 0,
                 gameDVR = chkAcSuppressDvr.Checked ? 0 : 1
@@ -324,6 +366,7 @@ namespace ModeSwitch {
             def.dc = new PowerSourceProfileSettings {
                 powerMode = cmbDcPower.SelectedItem != null ? cmbDcPower.SelectedItem.ToString() : PowerPreferenceNames.BatterySaver,
                 refreshRateHz = ParseHz(cmbDcHz),
+                sleepAfterMinutes = ParseSleep(cmbDcSleep),
                 notifications = cmbDcNotif.SelectedItem != null ? cmbDcNotif.SelectedItem.ToString() : "Normal",
                 gameMode = chkDcGameMode.Checked ? 1 : 0,
                 gameDVR = chkDcSuppressDvr.Checked ? 0 : 1
