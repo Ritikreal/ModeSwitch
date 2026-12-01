@@ -13,6 +13,11 @@ namespace ModeSwitch {
         private IdleSleepService _idleSleep;
         private SystemMetrics _lastMetrics;
         private Label _compactRam;
+        private Label _compactBattery;
+        private ProgressBar _compactRamBar;
+        private System.Windows.Forms.Timer _awakeTimer;
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern uint SetThreadExecutionState(uint flags);
         private ComboBox _memoryPolicy;
         private bool _memoryBusy;
         private DateTime _lastMemoryAttempt = DateTime.UtcNow;
@@ -356,11 +361,16 @@ namespace ModeSwitch {
 
             Panel memory = Theme.CreateCardPanel();
             memory.Dock = DockStyle.Top;
-            memory.Height = 105;
+            memory.Height = 145;
             _compactRam = Theme.CreateMutedLabel("RAM usage · waiting for metrics");
             _compactRam.Location = new Point(14, 10);
             _compactRam.AutoSize = true;
             memory.Controls.Add(_compactRam);
+            _compactRamBar = new ProgressBar { Location = new Point(14, 78), Size = new Size(361, 8), Maximum = 100, Style = ProgressBarStyle.Continuous };
+            memory.Controls.Add(_compactRamBar);
+            _compactBattery = Theme.CreateMutedLabel("");
+            _compactBattery.Location = new Point(14, 100);
+            memory.Controls.Add(_compactBattery);
             _compactClean = Theme.CreateButton("Clean memory", true);
             _compactClean.Location = new Point(14, 40);
             _compactClean.Size = new Size(145, 32);
@@ -522,6 +532,25 @@ namespace ModeSwitch {
             }
         }
 
+        private void KeepAwake() {
+            if (SetThreadExecutionState(0x80000001U) == 0) {
+                SetFooterStatus("Keep awake unavailable", Theme.Warning);
+                return;
+            }
+            if (_awakeTimer == null) {
+                _awakeTimer = new System.Windows.Forms.Timer { Interval = 1800000 };
+                _awakeTimer.Tick += (s, e) => StopKeepAwake();
+            }
+            _awakeTimer.Stop();
+            _awakeTimer.Start();
+            SetFooterStatus("Automatic sleep prevented for 30 minutes", Theme.AccentBright);
+        }
+
+        private void StopKeepAwake() {
+            if (_awakeTimer != null) _awakeTimer.Stop();
+            SetThreadExecutionState(0x80000000U);
+        }
+
         private void SetupTray() {
             trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("Open ModeSwitch", null, (s, e) => RestoreWindow());
@@ -533,6 +562,15 @@ namespace ModeSwitch {
             trayCustom = new ToolStripMenuItem("Custom", null, async (s, e) => await SwitchProfileAsync(ProfileNames.Custom, false));
             trayMenu.Items.AddRange(new ToolStripItem[] { trayEveryday, trayGaming, trayDev, trayCustom });
 
+            trayMenu.Items.Add("Keep awake for 30 minutes", null, (s, e) => KeepAwake());
+            trayMenu.Items.Add("Cancel keep awake", null, (s, e) => StopKeepAwake());
+            trayMenu.Items.Add("Open diagnostic logs", null, (s, e) => {
+                try {
+                    string folder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+                    System.IO.Directory.CreateDirectory(folder);
+                    System.Diagnostics.Process.Start("explorer.exe", folder);
+                } catch (Exception ex) { SetFooterStatus(ex.Message, Theme.Warning); }
+            });
             trayMenu.Items.Add("Clean memory", null, async (s, e) => await CleanCompactMemoryAsync());
             trayMenu.Items.Add("Restore Previous Profile", null, async (s, e) => await RestorePreviousAsync());
             trayMenu.Items.Add(new ToolStripSeparator());
@@ -600,6 +638,8 @@ namespace ModeSwitch {
                 HideToTray();
                 return;
             }
+            StopKeepAwake();
+            if (_awakeTimer != null) _awakeTimer.Dispose();
             if (_idleSleep != null) _idleSleep.Dispose();
             if (_automation != null) _automation.Dispose();
             if (trayIcon != null) {
@@ -842,6 +882,13 @@ namespace ModeSwitch {
             if (IsDisposed || m == null) return;
             _lastMetrics = m;
             if (_compactRam != null) _compactRam.Text = string.Format("RAM: {0:0}% · {1:N0} / {2:N0} MB", m.RamPercent, m.RamUsedMb, m.RamTotalMb);
+            if (_compactRamBar != null) _compactRamBar.Value = (int)Math.Max(0, Math.Min(100, m.RamPercent));
+            if (_compactBattery != null) {
+                _compactBattery.Visible = m.HasBattery;
+                _compactBattery.Text = m.BatteryPercent >= 0 ? "Battery: " + m.BatteryPercent + "%" : "Battery status unavailable";
+                if (m.IsPluggedIn) _compactBattery.Text += " · AC";
+                else if (m.BatterySecondsRemaining > 0) _compactBattery.Text += " · " + TimeSpan.FromSeconds(m.BatterySecondsRemaining).ToString(@"h\:mm") + " remaining";
+            }
             if (_memoryPolicy != null && !_memoryBusy && m.RamTotalMb > 0) {
                 int policy = _memoryPolicy.SelectedIndex;
                 double elapsed = (DateTime.UtcNow - _lastMemoryAttempt).TotalMinutes;
@@ -850,7 +897,7 @@ namespace ModeSwitch {
                     (policy == 5 && elapsed >= 15 && m.RamPercent >= 90);
                 if (due) { var pending = CleanCompactMemoryAsync(); }
             }
-            if (_idleSleep != null) _idleSleep.Configure(ConfigStore.LoadConfig(), m.IsPluggedIn);
+            if (_idleSleep != null) _idleSleep.Configure((_awakeTimer != null && _awakeTimer.Enabled) ? null : ConfigStore.LoadConfig(), m.IsPluggedIn);
             string powerSrc = m.IsPluggedIn ? "Plugged in" : (m.HasBattery && m.BatteryPercent >= 0 ? m.BatteryPercent + "% Battery" : "DC");
             lblHeaderSummary.Text = string.Format("{0}   ·   {1}   ·   {2}x{3} @ {4} Hz",
                 powerSrc,
