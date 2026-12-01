@@ -198,6 +198,28 @@ function Resolve-ProfileSourceConfig {
     }
 }
 
+function Save-SleepBaselineForScheme {
+    # Record the original setting for each Windows power scheme before ModeSwitch edits it.
+    # Existing snapshot fields are preserved; a scheme is recorded only once.
+    $scheme = [ModeSwitchNativePS]::GetActiveSchemeGuid()
+    if ([string]::IsNullOrWhiteSpace($scheme) -or -not (Test-Path -LiteralPath $script:OriginalBaselineFile)) {
+        throw 'Cannot capture the active power scheme sleep baseline.'
+    }
+    $snapshot = Get-Content -LiteralPath $script:OriginalBaselineFile -Raw | ConvertFrom-Json -ErrorAction Stop
+    if (-not $snapshot.PSObject.Properties['sleepBaselines'] -or $null -eq $snapshot.sleepBaselines) {
+        Add-Member -InputObject $snapshot -MemberType NoteProperty -Name 'sleepBaselines' -Value ([PSCustomObject]@{}) -Force
+    }
+    if ($snapshot.sleepBaselines.PSObject.Properties[$scheme]) { return }
+    $timeouts = [ModeSwitchNativePS]::GetSleepTimeoutSeconds($scheme)
+    if ($timeouts.Count -ne 2 -or $timeouts[0] -lt 0 -or $timeouts[1] -lt 0) {
+        throw "Could not capture sleep timeouts for power scheme $scheme; refusing to overwrite."
+    }
+    $original = [PSCustomObject]@{ acSeconds = [long]$timeouts[0]; dcSeconds = [long]$timeouts[1] }
+    Add-Member -InputObject $snapshot.sleepBaselines -MemberType NoteProperty -Name $scheme -Value $original -Force
+    Save-JsonAtomic -Path $script:OriginalBaselineFile -Data $snapshot
+    Write-EngineLog "Captured original sleep settings for $scheme (AC=$($original.acSeconds)s; DC=$($original.dcSeconds)s)."
+}
+
 function Apply-Profile {
     [CmdletBinding()]
     param(
@@ -268,6 +290,7 @@ function Apply-Profile {
         if ($null -ne $resolved.SleepMinutes) {
             $sleepMinutes = [int]$resolved.SleepMinutes
             if ($sleepMinutes -lt 0 -or $sleepMinutes -gt 1440) { throw 'Invalid sleep timeout in profile settings.' }
+            Save-SleepBaselineForScheme
             & powercfg.exe /change $(if ($resolvedSource -eq 'AC') { 'standby-timeout-ac' } else { 'standby-timeout-dc' }) $sleepMinutes | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "powercfg sleep timeout update failed (exit $LASTEXITCODE)." }
             Write-EngineLog "Applied $resolvedSource idle sleep policy: $sleepMinutes minute(s), zero = never."
@@ -304,6 +327,23 @@ function Restore-BaselineSettings {
     }
     try {
         $snap = Get-Content -LiteralPath $script:OriginalBaselineFile -Raw | ConvertFrom-Json -ErrorAction Stop
+        # Restore all sleep policies ModeSwitch touched, on their original power schemes.
+        if ($snap.PSObject.Properties['sleepBaselines'] -and $null -ne $snap.sleepBaselines) {
+            foreach ($schemeEntry in $snap.sleepBaselines.PSObject.Properties) {
+                $scheme = [string]$schemeEntry.Name
+                $sleep = $schemeEntry.Value
+                $parsedGuid = [Guid]::Empty
+                if (-not [Guid]::TryParse($scheme, [ref]$parsedGuid)) { continue }
+                if ($null -ne $sleep.acSeconds -and $sleep.acSeconds -ge 0) {
+                    & powercfg.exe /setacvalueindex $scheme SUB_SLEEP STANDBYIDLE ([long]$sleep.acSeconds) | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "Failed restoring original AC sleep setting for $scheme" }
+                }
+                if ($null -ne $sleep.dcSeconds -and $sleep.dcSeconds -ge 0) {
+                    & powercfg.exe /setdcvalueindex $scheme SUB_SLEEP STANDBYIDLE ([long]$sleep.dcSeconds) | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "Failed restoring original DC sleep setting for $scheme" }
+                }
+            }
+        }
         if (-not [string]::IsNullOrWhiteSpace($snap.activeSchemeGuid)) {
             & powercfg.exe /setactive $snap.activeSchemeGuid | Out-Null
         }
