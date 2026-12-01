@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ModeSwitch {
-    public class DashboardPanel : Panel {
+    public class DashboardPanel : InvisibleScrollPanel {
         private Label lblCpuValue;
         private Label lblRamValue;
         private Label lblBatteryValue;
