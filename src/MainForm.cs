@@ -61,7 +61,7 @@ namespace ModeSwitch {
             MinimumSize = new Size(760, 560);
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleMode = AutoScaleMode.None;
             BackColor = Theme.Canvas;
             ForeColor = Theme.TextPrimary;
             Font = Theme.FontBody;
@@ -80,8 +80,8 @@ namespace ModeSwitch {
                 Padding = new Padding(20, 16, 20, 14)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 86f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));
             Controls.Add(root);
@@ -152,11 +152,18 @@ namespace ModeSwitch {
             };
             footer.Controls.Add(lblStatus);
             root.Controls.Add(footer, 0, 3);
+            // Scale the complete constructed control tree once, including absolute table rows.
+            using (Graphics graphics = CreateGraphics()) {
+                float factor = graphics.DpiX / 96f;
+                if (Math.Abs(factor - 1f) > 0.01f) {
+                    Scale(new SizeF(factor, factor));
+                }
+            }
         }
 
         private Button CreateNavButton(string text) {
             Button b = Theme.CreateButton(text, false);
-            b.Width = 122;
+            b.Width = 142;
             b.Height = 36;
             b.Margin = new Padding(0, 0, 8, 0);
             return b;
@@ -236,7 +243,7 @@ namespace ModeSwitch {
                 Subtitle = subtitle,
                 IconSymbol = key == "Everyday" ? "EV" : (key == "Gaming" ? "GM" : (key == "Development" ? "DV" : "CS")),
                 Dock = DockStyle.Top,
-                Height = 108,
+                Height = 126,
                 Margin = new Padding(0, 0, 8, 10),
                 AccessibleName = title,
                 AccessibleDescription = subtitle,
