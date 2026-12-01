@@ -280,7 +280,14 @@ namespace ModeSwitch {
         }
     }
 
+    public class SleepBaselineInfo {
+        public long acSeconds { get; set; }
+        public long dcSeconds { get; set; }
+    }
+
     public class BaselineSnapshot {
+        // Per-scheme original sleep settings, captured once before any changes.
+        public Dictionary<string, SleepBaselineInfo> sleepBaselines { get; set; }
         public string recordedAt { get; set; }
         public string activeSchemeGuid { get; set; }
         public string activeOverlayGuid { get; set; }
