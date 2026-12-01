@@ -35,6 +35,13 @@ namespace ModeSwitch {
         private Icon currentIcon;
 
         private bool _isSwitching;
+        private bool _detailed;
+        private TableLayoutPanel _shell;
+        private Panel _navigation;
+        private Button _viewToggle;
+        private Control _powerSection, _displaySection;
+        private Size _compactSize, _detailedSize;
+        private float _uiScale = 1f;
         private bool _minimizeToTray = true;
         private bool _allowCloseExit;
 
@@ -52,6 +59,7 @@ namespace ModeSwitch {
 
             BuildAuxiliaryTabs();
             SelectTab("Profiles");
+            SetDetailedView(false);
             LoadInitialStateAsync();
         }
 
@@ -85,6 +93,7 @@ namespace ModeSwitch {
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));
             Controls.Add(root);
+            _shell = root;
 
             // Header
             Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
@@ -113,7 +122,17 @@ namespace ModeSwitch {
                 btnRestorePrev.Left = btnQuickAuto.Left - btnRestorePrev.Width - 8;
                 btnRestorePrev.Top = 14;
             };
-            header.Controls.AddRange(new Control[] { eyebrow, title, lblHeaderSummary, btnRestorePrev, btnQuickAuto });
+            _viewToggle = Theme.CreateButton("Detailed view", false);
+            _viewToggle.Size = new Size(138, 36);
+            _viewToggle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _viewToggle.Click += (s, e) => SetDetailedView(!_detailed);
+            header.Resize += (s, e) => {
+                _viewToggle.Left = header.ClientSize.Width - _viewToggle.Width;
+                _viewToggle.Top = 0;
+                btnQuickAuto.Top = (int)(40 * _uiScale);
+                btnRestorePrev.Top = btnQuickAuto.Top;
+            };
+            header.Controls.AddRange(new Control[] { eyebrow, title, lblHeaderSummary, btnRestorePrev, btnQuickAuto, _viewToggle });
             root.Controls.Add(header, 0, 0);
 
             // Segmented Tab Strip
@@ -130,6 +149,7 @@ namespace ModeSwitch {
             tabFlow.Controls.AddRange(new Control[] { tabProfiles, tabDashboard, tabAutomation, tabSettings });
             tabStrip.Controls.Add(tabFlow);
             root.Controls.Add(tabStrip, 0, 1);
+            _navigation = tabStrip;
 
             // Content Host
             contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
@@ -155,10 +175,36 @@ namespace ModeSwitch {
             // Scale the complete constructed control tree once, including absolute table rows.
             using (Graphics graphics = CreateGraphics()) {
                 float factor = graphics.DpiX / 96f;
+                _uiScale = factor;
                 if (Math.Abs(factor - 1f) > 0.01f) {
                     Scale(new SizeF(factor, factor));
                 }
             }
+            _detailedSize = Size;
+            _compactSize = new Size((int)(760 * _uiScale), (int)(400 * _uiScale));
+        }
+
+        private void SetDetailedView(bool detailed) {
+            if (_shell == null) return;
+            SuspendLayout();
+            try {
+                if (_detailed && !detailed && WindowState == FormWindowState.Normal) _detailedSize = Size;
+                _detailed = detailed;
+                WindowState = FormWindowState.Normal;
+                _navigation.Visible = detailed;
+                _shell.RowStyles[1].Height = detailed ? 52 * _uiScale : 0;
+                _shell.RowStyles[0].Height = (detailed ? 100 : 78) * _uiScale;
+                _powerSection.Visible = detailed;
+                _displaySection.Visible = detailed;
+                btnRestorePrev.Visible = detailed;
+                btnQuickAuto.Visible = detailed;
+                _viewToggle.Text = detailed ? "Switcher view" : "Detailed view";
+                MinimumSize = new Size((int)(680 * _uiScale), (int)((detailed ? 480 : 370) * _uiScale));
+                Rectangle work = Screen.FromControl(this).WorkingArea;
+                Size desired = detailed ? _detailedSize : _compactSize;
+                Size = new Size(Math.Min(work.Width, desired.Width), Math.Min(work.Height, desired.Height));
+                SelectTab(detailed ? "Dashboard" : "Profiles");
+            } finally { ResumeLayout(true); }
         }
 
         private Button CreateNavButton(string text) {
@@ -219,6 +265,7 @@ namespace ModeSwitch {
             powFlow.Controls.AddRange(new Control[] { btnPowEfficiency, btnPowBalanced, btnPowPerf, btnPowCustom });
             powerBox.Controls.Add(powFlow);
             layout.Controls.Add(powerBox);
+            _powerSection = powerBox;
 
             // Display Refresh Rate Quick Bar
             Panel hzBox = Theme.CreateCardPanel();
@@ -231,6 +278,7 @@ namespace ModeSwitch {
             hzFlow = new FlowLayoutPanel { Location = new Point(12, 32), Size = new Size(680, 44), BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             hzBox.Controls.Add(hzFlow);
             layout.Controls.Add(hzBox);
+            _displaySection = hzBox;
 
             container.Controls.Add(layout);
             return container;
@@ -352,6 +400,7 @@ namespace ModeSwitch {
                 int hz = rates[i];
                 Button b = CreateQuickChip(hz + " Hz", () => SwitchRefreshRateAsync(hz));
                 b.Tag = hz;
+                ScaleAuxiliaryPage(b);
                 hzFlow.Controls.Add(b);
             }
         }
