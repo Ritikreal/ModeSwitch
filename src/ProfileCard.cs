@@ -127,7 +127,7 @@ namespace ModeSwitch {
             Color currentBorder = _isActive ? Theme.Accent : ((_isHovered || _isFocused) ? Theme.TextMuted : Theme.Border);
 
             using (GraphicsPath path = GetRoundedRectangle(rect, 9))
-            using (LinearGradientBrush bgBrush = new LinearGradientBrush(rect, currentBg, _isActive ? Theme.Surface : Theme.SurfaceAlt, LinearGradientMode.ForwardDiagonal))
+            using (SolidBrush bgBrush = new SolidBrush(currentBg))
             using (Pen borderPen = new Pen(currentBorder, _isActive ? 1.5f : 1f)) {
                 g.FillPath(bgBrush, path);
                 g.DrawPath(borderPen, path);
