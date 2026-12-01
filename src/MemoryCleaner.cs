@@ -72,7 +72,8 @@ namespace ModeSwitch {
 
         public static bool IsSupported {
             get { return Environment.OSVersion.Platform == PlatformID.Win32NT &&
-                         Environment.OSVersion.Version.Major >= 6; }
+                         (Environment.OSVersion.Version.Major > 6 ||
+                          (Environment.OSVersion.Version.Major == 6 && Environment.OSVersion.Version.Minor >= 1)); }
         }
 
         public static bool IsElevated {
@@ -111,9 +112,10 @@ namespace ModeSwitch {
             NativeSystem.GetMemoryStats(out result.BeforeUsedMb, out total, out ignored);
 
             try {
-                using (var privilege = new ScopedPrivilege("SeProfileSingleProcessPrivilege")) {
-                    if (!privilege.Enabled) {
-                        result.Message = privilege.Error;
+                using (var privilege = new ScopedPrivilege("SeProfileSingleProcessPrivilege"))
+                using (var quotaPrivilege = new ScopedPrivilege("SeIncreaseQuotaPrivilege")) {
+                    if (!privilege.Enabled || !quotaPrivilege.Enabled) {
+                        result.Message = !privilege.Enabled ? privilege.Error : quotaPrivilege.Error;
                         return result;
                     }
                     if ((areas & MemoryCleanupAreas.LowPriorityStandby) != 0)
