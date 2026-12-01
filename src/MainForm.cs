@@ -80,7 +80,7 @@ namespace ModeSwitch {
                 Padding = new Padding(20, 16, 20, 14)
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 78f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));
@@ -90,7 +90,7 @@ namespace ModeSwitch {
             Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
             Label eyebrow = new Label { Text = "MODESWITCH  /  GRAPHITE PRO", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
             Label title = new Label { Text = "System control", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
-            lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 62), Size = new Size(440, 24), AutoEllipsis = true };
+            lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 48), Size = new Size(440, 24), AutoEllipsis = true };
 
             btnRestorePrev = Theme.CreateButton("Restore previous", false);
             btnRestorePrev.Size = new Size(138, 36);
@@ -243,7 +243,7 @@ namespace ModeSwitch {
                 Subtitle = subtitle,
                 IconSymbol = key == "Everyday" ? "EV" : (key == "Gaming" ? "GM" : (key == "Development" ? "DV" : "CS")),
                 Dock = DockStyle.Top,
-                Height = 126,
+                Height = 96,
                 Margin = new Padding(0, 0, 8, 10),
                 AccessibleName = title,
                 AccessibleDescription = subtitle,
@@ -275,9 +275,19 @@ namespace ModeSwitch {
                 (ok, msg) => SetFooterStatus(msg, ok ? Theme.AccentBright : Theme.Warning));
 
             pageSettings.Visible = false;
+            ScaleAuxiliaryPage(pageDashboard);
+            ScaleAuxiliaryPage(pageAutomation);
             contentHost.Controls.Add(pageDashboard);
             contentHost.Controls.Add(pageAutomation);
+            ScaleAuxiliaryPage(pageSettings);
             contentHost.Controls.Add(pageSettings);
+        }
+
+        private void ScaleAuxiliaryPage(Control page) {
+            using (Graphics graphics = CreateGraphics()) {
+                float factor = graphics.DpiX / 96f;
+                if (Math.Abs(factor - 1f) > 0.01f) page.Scale(new SizeF(factor, factor));
+            }
         }
 
         private void SelectTab(string tabName) {
@@ -317,6 +327,7 @@ namespace ModeSwitch {
                 },
                 (ok, msg) => SetFooterStatus(msg, ok ? Theme.AccentBright : Theme.Warning));
             pageSettings.Visible = StyleIsActive(tabSettings);
+            ScaleAuxiliaryPage(pageSettings);
             contentHost.Controls.Add(pageSettings);
 
             RebuildRefreshRateChips();
