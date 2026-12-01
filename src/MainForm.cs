@@ -44,7 +44,6 @@ namespace ModeSwitch {
         private Control _powerSection, _displaySection;
         private Size _compactSize, _detailedSize;
         private float _uiScale = 1f;
-        private Bitmap _wallpaper;
         private Panel _header;
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
@@ -54,7 +53,7 @@ namespace ModeSwitch {
         }
         private ComboBox _appearance;
         private static string ReadAppearance() {
-            try { return Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "Appearance", "Follow Windows")); } catch { return "Follow Windows"; }
+            try { return Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "Appearance", "Dark")); } catch { return "Dark"; }
         }
         private bool _minimizeToTray = true;
         private bool _allowCloseExit;
@@ -65,7 +64,6 @@ namespace ModeSwitch {
             _startMinimized = startMinimized;
             Theme.ApplyAppearance(ReadAppearance());
             InitializeComponent();
-            ApplyWallpaper();
             SetupTray();
             _automation = new AutomationService(
                 this,
@@ -142,7 +140,7 @@ namespace ModeSwitch {
             _appearance = Theme.CreateComboBox();
             _appearance.Items.AddRange(new object[] { "Follow Windows", "Dark", "Light" });
             _appearance.SelectedItem = ReadAppearance();
-            if (_appearance.SelectedIndex < 0) _appearance.SelectedIndex = 0;
+            if (_appearance.SelectedIndex < 0) _appearance.SelectedItem = "Dark";
             _appearance.Size = new Size(138, 30);
             _appearance.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _appearance.AccessibleName = "Appearance settings";
@@ -268,29 +266,7 @@ namespace ModeSwitch {
             }
         }
 
-        private void ApplyWallpaper() {
-            try {
-                string path = Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Desktop", "WallPaper", ""));
-                if (!File.Exists(path)) return;
-                using (Image source = Image.FromFile(path)) {
-                    int w = 1280, h = 800;
-                    _wallpaper = new Bitmap(w, h);
-                    using (Graphics g = Graphics.FromImage(_wallpaper)) {
-                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                        float zoom = Math.Max((float)w/source.Width, (float)h/source.Height);
-                        float sw = source.Width*zoom, sh = source.Height*zoom;
-                        g.DrawImage(source, (w-sw)/2, (h-sh)/2, sw, sh);
-                        using (SolidBrush tint = new SolidBrush(Color.FromArgb(Theme.IsLight ? 218 : 190, Theme.Canvas))) g.FillRectangle(tint, 0, 0, w, h);
-                    }
-                }
-                // Use wallpaper-derived surface color rather than stretching the desktop into a narrow banner.
-                Color sample = _wallpaper.GetPixel(w / 4, h / 4);
-                _header.BackColor = sample;
-                foreach (Control child in _header.Controls) {
-                    if (child is Label) child.BackColor = sample;
-                }
-            } catch { }
-        }
+
 
         private Button CreateNavButton(string text) {
             Button b = Theme.CreateButton(text, false);
@@ -592,7 +568,7 @@ namespace ModeSwitch {
             }
             if (trayMenu != null) trayMenu.Dispose();
             if (currentIcon != null) currentIcon.Dispose();
-            if (_wallpaper != null) { _header.BackgroundImage = null; _wallpaper.Dispose(); }
+
             base.OnFormClosing(e);
         }
 
