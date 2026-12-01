@@ -19,6 +19,7 @@ namespace ModeSwitch {
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
         private static extern uint SetThreadExecutionState(uint flags);
         private ComboBox _memoryPolicy;
+        private ComboBox _memoryInterval, _memoryThreshold;
         private bool _memoryBusy;
         private DateTime _lastMemoryAttempt = DateTime.UtcNow;
         private Button _compactClean;
@@ -361,7 +362,7 @@ namespace ModeSwitch {
 
             Panel memory = Theme.CreateCardPanel();
             memory.Dock = DockStyle.Top;
-            memory.Height = 145;
+            memory.Height = 190;
             _compactRam = Theme.CreateMutedLabel("RAM usage · waiting for metrics");
             _compactRam.Location = new Point(14, 10);
             _compactRam.AutoSize = true;
@@ -377,7 +378,7 @@ namespace ModeSwitch {
             _compactClean.Click += async (sender, e) => await CleanCompactMemoryAsync();
             memory.Controls.Add(_compactClean);
             _memoryPolicy = Theme.CreateComboBox();
-            _memoryPolicy.Items.AddRange(new object[] { "Manual only", "Every 15 minutes", "Every 30 minutes", "Every 60 minutes", "RAM above 80%", "RAM above 90%" });
+            _memoryPolicy.Items.AddRange(new object[] { "Manual only", "Every 15 minutes", "Every 30 minutes", "Every 60 minutes", "RAM above 80%", "RAM above 90%", "Custom interval", "Custom threshold" });
             int savedPolicy = 0;
             try { savedPolicy = Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "MemoryPolicy", 0)); } catch { }
             _memoryPolicy.SelectedIndex = Math.Max(0, Math.Min(_memoryPolicy.Items.Count - 1, savedPolicy));
@@ -388,9 +389,30 @@ namespace ModeSwitch {
                 try { Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", "MemoryPolicy", _memoryPolicy.SelectedIndex); } catch (Exception ex) { ConfigStore.Log("Memory", ex.Message); }
             };
             memory.Controls.Add(_memoryPolicy);
+            _memoryInterval = CreateMemorySetting(memory, "Interval (min)", 14, new object[] { 5, 10, 15, 30, 60, 120 }, "MemoryInterval", 15);
+            _memoryThreshold = CreateMemorySetting(memory, "RAM threshold (%)", 195, new object[] { 70, 75, 80, 85, 90, 95 }, "MemoryThreshold", 80);
             layout.Controls.Add(memory);
             container.Controls.Add(layout);
             return container;
+        }
+
+        private ComboBox CreateMemorySetting(Panel parent, string label, int x, object[] values, string key, int fallback) {
+            Label caption = Theme.CreateMutedLabel(label);
+            caption.Location = new Point(x, 124);
+            parent.Controls.Add(caption);
+            ComboBox combo = Theme.CreateComboBox();
+            combo.Location = new Point(x, 146);
+            combo.Size = new Size(165, 26);
+            combo.Items.AddRange(values);
+            int saved = fallback;
+            try { saved = Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", key, fallback)); } catch { }
+            combo.SelectedItem = combo.Items.Contains(saved) ? saved : fallback;
+            combo.SelectedIndexChanged += (sender, e) => {
+                _lastMemoryAttempt = DateTime.UtcNow;
+                try { Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\ModeSwitch", key, Convert.ToInt32(combo.SelectedItem)); } catch (Exception ex) { ConfigStore.Log("Memory", ex.Message); }
+            };
+            parent.Controls.Add(combo);
+            return combo;
         }
 
         private ProfileCard CreateCard(string key, string title, string subtitle) {
@@ -894,7 +916,9 @@ namespace ModeSwitch {
                 double elapsed = (DateTime.UtcNow - _lastMemoryAttempt).TotalMinutes;
                 bool due = (policy == 1 && elapsed >= 15) || (policy == 2 && elapsed >= 30) ||
                     (policy == 3 && elapsed >= 60) || (policy == 4 && elapsed >= 15 && m.RamPercent >= 80) ||
-                    (policy == 5 && elapsed >= 15 && m.RamPercent >= 90);
+                    (policy == 5 && elapsed >= 15 && m.RamPercent >= 90) ||
+                    (policy == 6 && _memoryInterval != null && elapsed >= Convert.ToInt32(_memoryInterval.SelectedItem)) ||
+                    (policy == 7 && _memoryThreshold != null && elapsed >= 15 && m.RamPercent >= Convert.ToInt32(_memoryThreshold.SelectedItem));
                 if (due) { var pending = CleanCompactMemoryAsync(); }
             }
             if (_idleSleep != null) _idleSleep.Configure((_awakeTimer != null && _awakeTimer.Enabled) ? null : ConfigStore.LoadConfig(), m.IsPluggedIn);
