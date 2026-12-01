@@ -57,7 +57,10 @@ namespace ModeSwitch {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 MainForm form = new MainForm(startMinimized);
-                Application.Run(form);
+                var wheelFilter = new PageWheelFilter();
+                Application.AddMessageFilter(wheelFilter);
+                try { Application.Run(form); }
+                finally { Application.RemoveMessageFilter(wheelFilter); }
 
                 GC.KeepAlive(mutex);
             } catch (Exception ex) {
