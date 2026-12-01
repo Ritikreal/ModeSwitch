@@ -57,8 +57,8 @@ namespace ModeSwitch {
 
         private void InitializeComponent() {
             Text = "ModeSwitch";
-            Size = new Size(760, 670);
-            MinimumSize = new Size(650, 560);
+            Size = new Size(940, 720);
+            MinimumSize = new Size(760, 560);
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Theme.Canvas;
@@ -87,12 +87,12 @@ namespace ModeSwitch {
 
             // Header
             Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Canvas };
-            Label eyebrow = new Label { Text = "MODESWITCH  ·  WINDOWS PROFILES", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
-            Label title = new Label { Text = "Control your system mode", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
+            Label eyebrow = new Label { Text = "MODESWITCH  /  GRAPHITE PRO", Font = Theme.FontEyebrow, ForeColor = Theme.Accent, Location = new Point(0, 0), AutoSize = true };
+            Label title = new Label { Text = "System control", Font = Theme.FontTitle, ForeColor = Theme.TextPrimary, Location = new Point(-2, 16), AutoSize = true };
             lblHeaderSummary = new Label { Text = "Detecting hardware capabilities...", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, 48), Size = new Size(440, 20) };
 
-            btnRestorePrev = Theme.CreateButton("Restore Prev", false);
-            btnRestorePrev.Size = new Size(106, 30);
+            btnRestorePrev = Theme.CreateButton("Restore previous", false);
+            btnRestorePrev.Size = new Size(130, 30);
             btnRestorePrev.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnRestorePrev.Click += async (s, e) => await RestorePreviousAsync();
 
@@ -173,15 +173,27 @@ namespace ModeSwitch {
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
 
-            cardEveryday = CreateCard("Everyday", "EVERYDAY (DEFAULT)", "Balanced, familiar Windows setup without altering dev workloads");
-            cardGaming = CreateCard("Gaming", "GAMING", "Game Mode enabled, GameDVR suppressed, focused notifications");
-            cardDevelopment = CreateCard("Development", "DEVELOPMENT", "Tool & serial detection; Docker and Ollama stay manual");
-            cardCustom = CreateCard("Custom", "CUSTOM", "User-configured AC/DC power, refresh rate, and Windows options");
+            cardEveryday = CreateCard("Everyday", "Everyday", "Balanced Windows experience");
+            cardGaming = CreateCard("Gaming", "Gaming", "Focused gaming performance");
+            cardDevelopment = CreateCard("Development", "Development", "Tools and serial devices");
+            cardCustom = CreateCard("Custom", "Custom", "Your own system preferences");
 
-            layout.Controls.Add(cardEveryday);
-            layout.Controls.Add(cardGaming);
-            layout.Controls.Add(cardDevelopment);
-            layout.Controls.Add(cardCustom);
+            Label section = Theme.CreateSectionTitle("Choose your profile");
+            section.Margin = new Padding(0, 8, 0, 12);
+            layout.Controls.Add(section);
+            TableLayoutPanel profileGrid = new TableLayoutPanel {
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 2, RowCount = 2, Margin = new Padding(0), BackColor = Theme.Canvas
+            };
+            profileGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            profileGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            profileGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            profileGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            profileGrid.Controls.Add(cardEveryday, 0, 0);
+            profileGrid.Controls.Add(cardGaming, 1, 0);
+            profileGrid.Controls.Add(cardDevelopment, 0, 1);
+            profileGrid.Controls.Add(cardCustom, 1, 1);
+            layout.Controls.Add(profileGrid);
 
             // Independent Power Mode Quick Bar
             Panel powerBox = Theme.CreateCardPanel();
@@ -223,8 +235,11 @@ namespace ModeSwitch {
                 Subtitle = subtitle,
                 IconSymbol = key == "Everyday" ? "EV" : (key == "Gaming" ? "GM" : (key == "Development" ? "DV" : "CS")),
                 Dock = DockStyle.Top,
-                Height = 76,
-                Margin = new Padding(0, 0, 0, 8)
+                Height = 132,
+                Margin = new Padding(0, 0, 8, 10),
+                AccessibleName = title,
+                AccessibleDescription = subtitle,
+                AccessibleRole = AccessibleRole.PushButton
             };
             card.Click += async (s, e) => await SwitchProfileAsync(key, false);
             return card;
@@ -458,7 +473,7 @@ namespace ModeSwitch {
             if (cfg.profiles.TryGetValue(key, out def) && def != null) {
                 string acHz = def.ac.refreshRateHz > 0 ? def.ac.refreshRateHz + "Hz" : "Auto Hz";
                 string dcHz = def.dc.refreshRateHz > 0 ? def.dc.refreshRateHz + "Hz" : "Auto Hz";
-                card.SetDetail(string.Format("AC: {0} ({1})   |   Battery: {2} ({3})",
+                card.SetDetail(string.Format("AC: {0} · {1}\nDC: {2} · {3}",
                     PowerPreferenceNames.DisplayLabel(def.ac.powerMode), acHz,
                     PowerPreferenceNames.DisplayLabel(def.dc.powerMode), dcHz));
             }
