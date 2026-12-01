@@ -51,7 +51,7 @@ jobs:
           $cfg.previousProfile = 'Everyday'
           $cfg.autostartWithWindows = $false
           $cfg.startMinimized = $false
-          $cfg.sleepDefaultsMigrated = $false
+          $cfg | Add-Member -NotePropertyName 'sleepDefaultsMigrated' -NotePropertyValue $false -Force
           $cfg.appRules = @()
           $cfg.gamingCloseApprovedApps = @()
           foreach ($p in $cfg.profiles.PSObject.Properties) {
